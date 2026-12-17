@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.3.0
+
+- Todos los estados de la tarjeta aparecen centrados encima del nombre.
+- Se puede deshacer una llegada y corregir los lugares posteriores y los anuncios de OBS.
+- Estados de abandono y ausencia sin lugar asignado.
+- Historial automático de resultados, exportación a CSV y plantillas de evento.
+
 ## 0.2.8
 
 - El indicador «En carrera» se centra en la parte superior de cada tarjeta activa.

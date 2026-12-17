@@ -30,7 +30,7 @@ var local = $"http://127.0.0.1:{port}";
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
 builder.WebHost.UseUrls((args.Contains("--lan") ? "http://0.0.0.0:" : "http://127.0.0.1:") + port);
 var app = builder.Build();
-var hotkeys = new Hotkeys(Apply);
+var hotkeys = new Hotkeys((id, action) => Apply(id, action));
 
 void Save()
 {
@@ -41,57 +41,113 @@ void Save()
 
 void AddEvent(string kind, string name = "", int place = 0, long value = 0, Look? style = null)
 {
-    var sound = kind == "start" ? "start" : place.ToString();
-    events.Add(new(++sequence, kind, name, place, value, style,
-        File.Exists(Path.Combine(audio, sound)) ? sound : null));
+    var sound = kind switch { "start" => AudioFor("start"), "finish" => AudioFor(place.ToString()), _ => null };
+    events.Add(new(++sequence, kind, name, place, value, style, sound));
     if (events.Count > 256) events.RemoveAt(0);
 }
 
-void Apply(int id, string action)
+string? AudioFor(string key) => File.Exists(Path.Combine(audio, key)) ? key : null;
+
+bool Apply(int id, string action)
 {
     lock (gate)
     {
-        var now = clock.ElapsedMilliseconds;
-        var targets = race.Timers.Where(t => id == 0 || t.Id == id).ToArray();
-        var started = targets.Any(t => t.State == "ready");
-        foreach (var timer in targets)
-        {
-            switch (action)
-            {
-                case "start" when timer.State is "ready" or "paused" or "held" or "confirm":
-                    timer.Started = now;
-                    timer.RuntimeState = "running";
-                    break;
-                case "pause" when timer.State == "running":
-                    timer.Freeze(now, "paused");
-                    break;
-                case "stop" when timer.State is "running" or "paused" or "held":
-                    timer.Freeze(now, "confirm");
-                    break;
-                case "cancel" when timer.State == "confirm":
-                    timer.RuntimeState = "held";
-                    break;
-                case "finish" when id != 0 && timer.State == "confirm":
-                    timer.Place = ++race.Place;
-                    timer.RuntimeState = "finished";
-                    AddEvent("finish", timer.Name, timer.Place, timer.Value(now), timer.Look ?? race.Look);
-                    break;
-                case "reset":
-                    timer.RuntimeState = "ready";
-                    timer.Elapsed = 0;
-                    timer.Place = 0;
-                    break;
-            }
-        }
-        if (action == "start" && started) AddEvent("start");
-        if (action == "reset" && id == 0) ResetResults();
-        Save();
+        if (id == 0 && action is ("undo" or "dnf" or "dns")) return false;
+        var changed = ApplyToTimers(id, action);
+        if (changed) Save();
+        return changed;
     }
+}
+
+bool ApplyToTimers(int id, string action)
+{
+    var now = clock.ElapsedMilliseconds;
+    var targets = race.Timers.Where(t => id == 0 || t.Id == id).ToArray();
+    var started = targets.Any(t => t.State == "ready");
+    bool changed = false;
+    foreach (var timer in targets)
+    {
+        switch (action)
+        {
+            case "start" when timer.State is "ready" or "paused" or "held" or "confirm":
+                timer.Started = now;
+                timer.RuntimeState = "running";
+                break;
+            case "pause" when timer.State == "running":
+                timer.Freeze(now, "paused");
+                break;
+            case "stop" when timer.State is "running" or "paused" or "held":
+                timer.StoppedAt = timer.State == "running" ? now : null;
+                timer.Freeze(now, "confirm");
+                break;
+            case "cancel" when timer.State == "confirm":
+                timer.RuntimeState = "held";
+                break;
+            case "finish" when id != 0 && timer.State == "confirm":
+                timer.Place = ++race.Place;
+                timer.RuntimeState = "finished";
+                AddEvent("finish", timer.Name, timer.Place, timer.Value(now), timer.Look ?? race.Look);
+                break;
+            case "undo" when timer.State == "finished":
+                RetractPlace(timer);
+                timer.Started = timer.StoppedAt ?? now;
+                timer.RuntimeState = "running";
+                timer.StoppedAt = null;
+                break;
+            case "dnf" when timer.State is "running" or "paused" or "held" or "confirm":
+                timer.Freeze(now, "dnf");
+                break;
+            case "dns" when timer.State == "ready":
+                timer.RuntimeState = "dns";
+                break;
+            case "reset":
+                if (id != 0 && timer.Place > 0) RetractPlace(timer);
+                timer.RuntimeState = "ready";
+                timer.Elapsed = 0;
+                timer.Place = 0;
+                timer.StoppedAt = null;
+                break;
+            default:
+                continue;
+        }
+        changed = true;
+    }
+    if (action == "start" && started) AddEvent("start");
+    if (action == "reset" && id == 0) ResetResults();
+    else if (changed && action is ("finish" or "undo" or "dnf" or "dns" or "reset")) ArchiveResults();
+    return changed || action == "reset" && id == 0;
+}
+
+void RetractPlace(TimerEntry timer)
+{
+    int removed = timer.Place;
+    timer.Place = 0;
+    foreach (var other in race.Timers.Where(other => other.Place > removed)) other.Place--;
+    race.Place--;
+    AddEvent("correction", place:removed);
+}
+
+void ArchiveResults()
+{
+    if (race.Timers.Count == 0 || race.Timers.Any(t => !t.IsTerminal))
+    {
+        if (race.ActiveResult is Guid id) race.Results.RemoveAll(result => result.Id == id);
+        race.ActiveResult = null;
+        return;
+    }
+    var previous = race.Results.Find(result => result.Id == race.ActiveResult);
+    var entries = race.Timers.OrderBy(t => t.Place == 0 ? int.MaxValue : t.Place)
+        .Select(t => new ResultEntry(t.Name, t.State, t.Place > 0 ? t.Place : null, t.State == "dns" ? null : t.Elapsed)).ToArray();
+    var result = new RaceResult(previous?.Id ?? Guid.NewGuid(), race.EventName, previous?.Date ?? DateTimeOffset.Now, entries);
+    if (previous is null) race.Results.Add(result);
+    else race.Results[race.Results.IndexOf(previous)] = result;
+    race.ActiveResult = result.Id;
 }
 
 void ResetResults()
 {
     race.Place = 0;
+    race.ActiveResult = null;
     events.Clear();
     AddEvent("reset");
 }
@@ -195,7 +251,9 @@ app.MapGet("/api/state", (HttpRequest req) =>
     lock (gate)
     {
         var now = clock.ElapsedMilliseconds;
-        return Results.Json(new { race, timers = race.Timers.Select(t => View(t, now)).ToArray(), hotkeyErrors = hotkeys.Errors });
+        var configuration = new { race.Timers, race.Theme, race.DefaultAlignment, race.Look, race.Podium,
+            race.Keys, race.NextId, race.NextParticipantNumber, race.AppearanceVersion };
+        return Results.Json(new { race = configuration, timers = race.Timers.Select(t => View(t, now)).ToArray(), hotkeyErrors = hotkeys.Errors });
     }
 });
 app.MapGet("/api/t/{id:int}", (int id) =>
@@ -209,7 +267,13 @@ app.MapGet("/api/t/{id:int}", (int id) =>
 app.MapGet("/api/events", (long? after) =>
 {
     lock (gate)
-        return Results.Json(new { sequence, podium = race.Podium, events = after is null ? [] : events.Where(e => e.Sequence > after).ToArray() });
+        {
+        var pending = after is null ? [] : events.Where(e => e.Sequence > after).ToArray();
+        var correctedSounds = pending.Any(e => e.Kind == "correction")
+            ? Enumerable.Range(1, race.Place).Where(place => AudioFor(place.ToString()) is not null).ToArray()
+            : [];
+        return Results.Json(new { sequence, podium = race.Podium, events = pending, correctedSounds });
+    }
 });
 app.MapGet("/audio/{name}", (string name) =>
 {
@@ -252,10 +316,10 @@ app.MapPost("/api/action", (HttpRequest req, Command command) =>
         }
         return Results.Ok();
     }
-    if (command.Action is not ("start" or "pause" or "stop" or "cancel" or "finish" or "reset"))
+    if (command.Action is not ("start" or "pause" or "stop" or "cancel" or "finish" or "reset" or "undo" or "dnf" or "dns"))
         return Results.BadRequest();
-    Apply(command.Id, command.Action);
-    return Results.Ok();
+    var changed = Apply(command.Id, command.Action);
+    return !changed && command.Action is ("undo" or "dnf" or "dns") ? Results.Conflict() : Results.Ok();
 });
 app.MapPost("/api/settings", (HttpRequest req, Settings settings) =>
 {
@@ -266,15 +330,26 @@ app.MapPost("/api/settings", (HttpRequest req, Settings settings) =>
         if (settings.Remove is int remove)
         {
             if (race.Timers.Count == 1) return Results.BadRequest();
-            race.Timers.RemoveAll(t => t.Id == remove); UpdateHotkeys();
+            var removed = race.Timers.Find(t => t.Id == remove);
+            if (removed is not null)
+            {
+                if (removed.Place > 0) RetractPlace(removed);
+                race.Timers.Remove(removed);
+                if (race.ActiveResult is null) ArchiveResults();
+                else race.ActiveResult = null;
+                UpdateHotkeys();
+            }
         }
-        if (settings.Count is int count)
+        if (settings.Count is int count && count > race.Timers.Count)
+        {
+            race.ActiveResult = null;
             while (race.Timers.Count < count)
             {
                 int id = race.NextId++;
                 int number = race.NextParticipantNumber++;
                 race.Timers.Add(new TimerEntry { Id = id, Name = $"Participante {number}" });
             }
+        }
         if (settings.Theme is "claro" or "oscuro" or "bosque" or "oceano" or "crepusculo" or "lavanda" or "terracota" or "arena" or "grafito" or "aurora") race.Theme = settings.Theme;
         if (settings.Podium is not null) race.Podium = settings.Podium.Clean();
         if (settings.DefaultAlignment is "left" or "center" or "right") race.DefaultAlignment = settings.DefaultAlignment;
@@ -304,6 +379,65 @@ app.MapPost("/api/settings", (HttpRequest req, Settings settings) =>
                 if (settings.Initial is long initial) timer.Initial = Math.Clamp(initial, -3599999999, 3599999999);
             }
         }
+        Save();
+        return Results.Ok();
+    }
+});
+
+app.MapGet("/api/results", (HttpRequest req) =>
+{
+    if (!Authorized(req)) return Results.Unauthorized();
+    lock (gate) return Results.Json(race.Results.AsEnumerable().Reverse().ToArray());
+});
+app.MapGet("/api/results/{id:guid}/csv", (HttpRequest req, Guid id) =>
+{
+    if (!Authorized(req)) return Results.Unauthorized();
+    lock (gate)
+    {
+        var result = race.Results.Find(item => item.Id == id);
+        return result is null ? Results.NotFound() : Results.File(result.Csv(), "text/csv; charset=utf-8",
+            $"gengaez-resultados-{result.Date:yyyy-MM-dd-HHmm}.csv");
+    }
+});
+app.MapGet("/api/templates", (HttpRequest req) =>
+{
+    if (!Authorized(req)) return Results.Unauthorized();
+    lock (gate) return Results.Json(race.Templates.Select(t => new { t.Id, t.Name, Count = t.Timers.Length }).ToArray());
+});
+app.MapPost("/api/templates", (HttpRequest req, TemplateName input) =>
+{
+    if (!Authorized(req)) return Results.Unauthorized();
+    var name = input.Name?.Trim();
+    if (name is not { Length: > 0 and <= 80 }) return Results.BadRequest();
+    lock (gate)
+    {
+        if (race.Templates.Any(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase))) return Results.Conflict();
+        race.Templates.Add(EventTemplate.Capture(race, name));
+        Save();
+    }
+    return Results.Ok();
+});
+app.MapPost("/api/templates/{id:guid}/load", (HttpRequest req, Guid id) =>
+{
+    if (!Authorized(req)) return Results.Unauthorized();
+    lock (gate)
+    {
+        var template = race.Templates.Find(t => t.Id == id);
+        if (template is null) return Results.NotFound();
+        if (race.Timers.Any(t => t.State != "ready" && !t.IsTerminal)) return Results.Conflict();
+        template.Load(race);
+        ResetResults();
+        UpdateHotkeys();
+        Save();
+        return Results.Ok();
+    }
+});
+app.MapDelete("/api/templates/{id:guid}", (HttpRequest req, Guid id) =>
+{
+    if (!Authorized(req)) return Results.Unauthorized();
+    lock (gate)
+    {
+        if (race.Templates.RemoveAll(t => t.Id == id) == 0) return Results.NotFound();
         Save();
         return Results.Ok();
     }
@@ -340,6 +474,10 @@ record Settings(int Id, int? Count, int? Remove, string? Theme, Look? Look, bool
 class Race
 {
     public List<TimerEntry> Timers { get; set; } = [new() { Id = 1, Name = "Participante 1" }];
+    public List<RaceResult> Results { get; set; } = [];
+    public List<EventTemplate> Templates { get; set; } = [];
+    public string EventName { get; set; } = "Carrera";
+    [System.Text.Json.Serialization.JsonIgnore] public Guid? ActiveResult { get; set; }
     public int AppearanceVersion { get; set; }
     public PodiumDesign Podium { get; set; } = new();
 
@@ -371,6 +509,8 @@ class TimerEntry
     public Dictionary<string, string> Keys { get; set; } = new();
     public string State => RuntimeState;
     [System.Text.Json.Serialization.JsonIgnore] public string RuntimeState { get; set; } = "ready";
+    [System.Text.Json.Serialization.JsonIgnore] public bool IsTerminal => State is "finished" or "dnf" or "dns";
+    public long? StoppedAt;
     public int Place;
     public long Elapsed;
     public long Started;

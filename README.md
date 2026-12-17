@@ -24,6 +24,13 @@ En **Configuración**, usa **Alineación general de nombres** para elegir izquie
 
 Las tarjetas ajustan su tamaño al espacio disponible. Si ya no caben con controles legibles, usa las flechas junto a **Participantes**. Los controles generales siguen actuando sobre todos los participantes, incluidos los de otras páginas.
 
+## Gestionar un evento
+
+- **Corregir una llegada.** En los ajustes de un participante finalizado, elige **Deshacer llegada**. Su cronómetro vuelve a correr y se actualizan los lugares posteriores y los anuncios pendientes de OBS.
+- **Abandono y ausencia.** En **Ajustes**, marca **Ausencia (DNS)** antes de iniciar el cronómetro o **Abandono (DNF)** después del inicio. Ambos estados dejan al participante fuera de la clasificación.
+- **Resultados guardados.** Cuando todos quedan finalizados, ausentes o retirados, el resultado se guarda en **Eventos → Resultados**. Puedes consultarlo o exportarlo a CSV. Si deshaces una llegada de esa carrera, el resultado vuelve a quedar abierto hasta que todos tengan un estado final. [Ver resultados guardados](source-code/docs/resultados.png).
+- **Plantillas.** En **Eventos → Plantillas**, ponle un nombre a la configuración actual y guárdala. Incluye lista, atajos, aspecto y diseño de anuncios. Cargarla reemplaza la lista y genera nuevos enlaces de OBS. Los archivos de sonido siguen siendo los configurados en Transmisión. [Ver plantillas de evento](source-code/docs/plantillas.png).
+
 ## Transmitir
 
 - En OBS, crea una fuente **Navegador** por participante y pega **Copiar URL OBS**. Ajusta el tamaño de la fuente y colócala donde quieras. Prueba 800 × 220 como punto de partida.

@@ -4,14 +4,41 @@ const $ = id => document.getElementById(id);
 const timerId = /^\/t\/(\d+)$/.exec(location.pathname)?.[1];
 const announcement = $("announcement");
 if (!timerId) podiumStage(announcement);
-let timer, podium, cursor, clip, generation = 0, busy = false, running = false;
+let timer, podium, cursor, clip, activeEvent, generation = 0, busy = false, running = false;
 const queue = [];
 const get = path => fetch(path, {cache:'no-store'});
 function reset() {
   generation++;
+  activeEvent = undefined;
   queue.length = 0;
   clip?.pause();
   $('announcement').hidden = true;
+}
+function renderFinish(event) {
+  renderPodium(announcement, podium, {
+    place:event.place, name:event.name, time:format(event.value, event.look)
+  });
+}
+function correct(place, sounds) {
+  for (let index = queue.length - 1; index >= 0; index--) {
+    const event = queue[index];
+    if (event.kind !== 'finish') continue;
+    if (event.place === place) queue.splice(index, 1);
+    else if (event.place > place) {
+      event.place--;
+      event.sound = sounds.includes(event.place) ? String(event.place) : null;
+    }
+  }
+  if (activeEvent?.kind !== 'finish' || activeEvent.place < place) return;
+  clip?.pause();
+  if (activeEvent.place === place) {
+    activeEvent = undefined;
+    generation++;
+    announcement.hidden = true;
+  } else {
+    activeEvent.place--;
+    renderFinish(activeEvent);
+  }
 }
 async function poll() {
   if (busy) return;
@@ -39,6 +66,7 @@ async function poll() {
       podium = data.podium;
       for (const event of data.events) {
         if (event.kind === 'reset') reset();
+        else if (event.kind === 'correction') correct(event.place, data.correctedSounds);
         else queue.push(event);
       }
       announce();
@@ -51,12 +79,10 @@ async function announce() {
   running = true;
   try {
     while (queue.length) {
-      const event = queue.shift();
+      const event = activeEvent = queue.shift();
       const shown = generation;
       if (event.kind === 'finish') {
-        renderPodium(announcement, podium, {
-          place:event.place, name:event.name, time:format(event.value, event.look)
-        });
+        renderFinish(event);
         announcement.hidden = false;
         replayPodium(announcement);
       }
@@ -72,6 +98,7 @@ async function announce() {
       $('announcement').hidden = true;
       clip?.pause();
       clip = undefined;
+      activeEvent = undefined;
     }
   } finally { running = false; }
 }

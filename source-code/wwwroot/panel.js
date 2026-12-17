@@ -6,7 +6,7 @@ const themes = { claro:'Claro', oscuro:'Oscuro', bosque:'Bosque', oceano:'Océan
   crepusculo:'Crepúsculo', lavanda:'Lavanda', terracota:'Terracota', arena:'Arena',
   grafito:'Grafito', aurora:'Aurora' };
 const alignmentOptions = `<option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option>`;
-const labels = { ready:'Listo', running:'En carrera', paused:'En pausa', held:'Detenido', confirm:'Por confirmar', finished:'Finalizado' };
+const labels = { ready:'Listo', running:'En carrera', paused:'En pausa', held:'Detenido', confirm:'Por confirmar', finished:'Finalizado', dnf:'Abandono (DNF)', dns:'Ausente (DNS)' };
 const local = 'http://127.0.0.1:' + location.port;
 const fragment = new URLSearchParams(location.hash.slice(1)).get('key');
 let key = fragment || sessionStorage.getItem('raceKey');
@@ -22,18 +22,27 @@ if (['127.0.0.1','localhost'].includes(location.hostname)) {
 let state, formSave;
 const cards = new Map();
 function notice(message) { $('notice').textContent = message; }
-async function api(path, body, method = body === undefined ? 'GET' : 'POST') {
+async function api(path, body, method = body === undefined ? 'GET' : 'POST', download = false) {
   const binary = body instanceof File;
   const response = await fetch('/api/' + path, {
     method, cache:'no-store', headers:{'X-Race-Key':key || '', 'Content-Type':binary ? 'application/octet-stream' : 'application/json'},
     body:binary ? body : body === undefined ? undefined : JSON.stringify(body)
   });
-  if (!response.ok) throw new Error(response.status === 401 ? 'Abre el enlace de control desde Transmisión en el PC.' : 'No se pudo completar la operación.');
+  if (!response.ok) {
+    const message = response.status === 401 ? 'Abre el enlace de control desde Transmisión en el PC.' :
+      response.status === 409 ? 'La operación ya no está disponible o entra en conflicto con el estado actual.' : 'No se pudo completar la operación.';
+    throw new Error(message);
+  }
+  if (download) return response.blob();
   return method === 'GET' ? response.json() : undefined;
 }
 async function run(work) {
   try { await work(); await activeRefresh; await refresh(); return true; }
-  catch (error) { notice(error.message); return false; }
+  catch (error) { showError(error.message); return false; }
+}
+function showError(message) {
+  notice(message);
+  if ($('modal').open) $('dialog-error').textContent = message;
 }
 function button(label, click, primary = false) {
   const b = document.createElement('button');
@@ -189,6 +198,7 @@ function confirmFinish(id) {
   p.textContent = '¿Dar por finalizada la carrera de ' + timer.name + '?';
   $('fields').append(p);
   $('dialog-actions').append(
+    button('Marcar abandono', () => raceDecision(timer, 'dnf')),
     button('Dejar detenido', async () => { if (await run(() => command(id, 'cancel'))) $('modal').close(); }),
     button('Confirmar puesto', async () => { if (await run(() => command(id, 'finish'))) $('modal').close(); }, true)
   );
@@ -206,6 +216,7 @@ function modal(title, html, save) {
   $('modal').classList.toggle('wide', title === 'Diseñar anuncio');
   $('modal-title').textContent = title;
   $('fields').innerHTML = html;
+  $('dialog-error').textContent = '';
   $('dialog-actions').replaceChildren();
   formSave = save;
   if (save) {
@@ -218,7 +229,12 @@ function modal(title, html, save) {
 $('close').onclick = () => $('modal').close();
 $('form').onsubmit = async event => {
   event.preventDefault();
-  if (formSave && await run(() => formSave(new FormData($('form'))))) $('modal').close();
+  const save = formSave;
+  const submit = $('dialog-actions').querySelector('[type=submit]');
+  if (!save || !submit || submit.disabled) return;
+  submit.disabled = true;
+  try { if (await run(() => save(new FormData($('form'))))) $('modal').close(); }
+  finally { submit.disabled = false; }
 };
 const checked = value => value ? ' checked' : '';
 function lookFields(look) {
@@ -271,6 +287,14 @@ $('add').onclick = async () => {
 $('clear').onclick = () => confirmAction('Vaciar participantes',
   'Esta acción eliminará todos los participantes y sus tiempos y puestos. ¿Quieres continuar?',
   () => command(0, 'clear'));
+function raceDecision(timer, action) {
+  const decision = {
+    undo:['Deshacer llegada', 'Volverá a correr y se corregirán los lugares posteriores.'],
+    dnf:['Marcar abandono', 'Su tiempo quedará detenido y no se le asignará lugar.'],
+    dns:['Marcar ausencia', 'El participante quedará como ausente y no se le asignará lugar.']
+  }[action];
+  confirmAction(decision[0], timer.name + '. ' + decision[1], () => command(timer.id, action));
+}
 function timerSettings(id) {
   const timer = state.race.timers.find(t => t.id === id);
   const runtime = state.timers.find(t => t.id === id);
@@ -287,6 +311,10 @@ function timerSettings(id) {
   $('form').elements.alignment.value = timer.alignment ?? 'inherit';
   $('form').elements.down.value = timer.down ? '1' : '0';
   fillKeys(timer.keys);
+  const decisions = { finished:['undo','Deshacer llegada'], ready:['dns','Marcar ausencia'] };
+  const decision = decisions[runtime.state] ||
+    (['running','paused','held','confirm'].includes(runtime.state) ? ['dnf','Marcar abandono'] : null);
+  if (decision) $('fields').prepend(button(decision[1], () => raceDecision(runtime, decision[0])));
 }
 $('broadcast').onclick = () => {
   modal('Transmisión', `<div class="actions"><button type="button" id="podium">Copiar URL de anuncios</button><button type="button" id="edit-podium">Diseñar anuncio</button></div><div id="links"></div>
@@ -317,6 +345,86 @@ $('broadcast').onclick = () => {
     catch (error) { $('sound-status').textContent = error.message; }
   };
 };
+const resultFormat = {hours:true, minutes:true, seconds:true, decimals:3};
+function eventTabs(mode) {
+  const links = document.createElement('div');
+  links.className = 'actions';
+  for (const [id,label] of [['templates','Plantillas'],['results','Resultados']]) {
+    const tab = button(label, () => openEvents(id), mode === id);
+    tab.disabled = mode === id;
+    links.append(tab);
+  }
+  $('fields').prepend(links);
+}
+async function openEvents(mode = 'templates') {
+  const heading = mode === 'templates' ? 'Plantillas de evento' : 'Resultados guardados';
+  const form = mode === 'templates'
+    ? '<label>Nombre para guardar la configuración actual<input name="templateName" required maxlength="80"></label>'
+    : '';
+  modal(heading, form + '<div id="event-list" class="event-list"><p>Cargando…</p></div>',
+    mode === 'templates' ? values => api('templates', {name:values.get('templateName')}) : undefined);
+  if (mode === 'templates') $('dialog-actions').querySelector('[type=submit]').textContent = 'Guardar plantilla';
+  eventTabs(mode);
+  const list = $('event-list');
+  try {
+    const records = await api(mode);
+    if (!list.isConnected) return;
+    list.replaceChildren();
+    if (!records.length) {
+      const message = document.createElement('p');
+      message.textContent = mode === 'templates' ? 'Aún no hay plantillas.' : 'Los resultados se guardan cuando todos tienen un estado final.';
+      list.append(message);
+    }
+    for (const record of records) {
+      const row = document.createElement('article');
+      row.className = 'event-entry';
+      const label = document.createElement('strong');
+      label.textContent = record.name + (mode === 'templates'
+        ? ' · ' + record.count + ' participantes' : ' · ' + new Date(record.date).toLocaleString());
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      row.append(label, actions);
+      list.append(row);
+      if (mode === 'templates') {
+        const load = button('Cargar', () => confirmAction('Cargar plantilla',
+          'Se reemplazará la lista actual y se generarán nuevos enlaces de OBS. Termina o reinicia la carrera antes de cargarla.',
+          () => api('templates/' + record.id + '/load', {})));
+        actions.append(load, button('Eliminar', () => confirmAction('Eliminar plantilla', 'Eliminar ' + record.name + '?',
+          () => api('templates/' + record.id, undefined, 'DELETE'))));
+      } else {
+        actions.append(button('Ver resultados', () => showResult(record)),
+          button('Exportar CSV', () => exportResult(record)));
+      }
+    }
+  } catch (error) {
+    if (list.isConnected) { list.replaceChildren(); showError(error.message); }
+  }
+}
+function showResult(record) {
+  modal('Resultados', '<div class="result-scroll"><table class="result-table"><thead><tr><th>Lugar</th><th>Participante</th><th>Estado</th><th>Tiempo</th></tr></thead><tbody></tbody></table></div>');
+  const table = $('fields').querySelector('tbody');
+  for (const entry of record.entries) {
+    const row = table.insertRow();
+    for (const value of [entry.place ?? '—', entry.name, labels[entry.state],
+      entry.elapsed === null ? '—' : format(entry.elapsed, resultFormat)])
+      row.insertCell().textContent = value;
+  }
+  $('dialog-actions').append(button('Volver al historial', () => openEvents('results')),
+    button('Exportar CSV', () => exportResult(record), true));
+}
+async function exportResult(record) {
+  try {
+    const blob = await api('results/' + record.id + '/csv', undefined, 'GET', true);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'gengaez-resultados-' + record.date.slice(0,16).replace('T','-').replace(':','') + '.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) { showError(error.message); }
+}
+$('events').onclick = () => openEvents();
+
 function editPodium() {
   if (!state) return;
   const design = structuredClone(state.race.podium);
@@ -443,13 +551,12 @@ async function loadState() {
       card.remove.title = card.remove.disabled ? 'Debe quedar al menos un participante' : 'Eliminar a ' + timer.name;
       const ranked = timer.state === 'finished' && timer.place >= 1 && timer.place <= 8;
       card.status.textContent = labels[timer.state];
-      card.status.classList.toggle('running', timer.state === 'running');
       card.place.hidden = !ranked;
       card.place.textContent = ranked ? `${timer.place}° lugar` : '';
       card.place.dataset.place = ranked ? timer.place : '';
       card.finish.hidden = timer.state !== 'confirm';
       card.element.classList.toggle('awaiting-finish', !card.finish.hidden);
-      card.controls.start.disabled = ['running','finished'].includes(timer.state);
+      card.controls.start.disabled = !['ready','paused','held','confirm'].includes(timer.state);
       card.controls.pause.disabled = timer.state !== 'running';
       card.controls.stop.disabled = !['running','paused','held'].includes(timer.state);
       const appearance = JSON.stringify([timer.look, timer.state === 'finished']);
