@@ -20,6 +20,8 @@ Para controlar desde otro dispositivo, cierra el servidor y abre **Gengaez Timer
 4. Configura atajos como **Ctrl+Shift+F8**. Los atajos globales de Windows funcionan con otra aplicación al frente. El panel indica cuando Windows no puede registrar una combinación. Las teclas se asignan al PC que ejecuta el programa.
 5. Pulsa **Iniciar todos**. Puedes pausar un participante y reanudarlo sin afectar al resto. **Detener** congela la marca y pide confirmación. Al confirmar se asigna el siguiente puesto. Si dejas el cronómetro detenido, podrás reanudarlo o reiniciarlo. **Reiniciar todos** devuelve los cronómetros a su inicio y limpia la clasificación. **Vaciar participantes** elimina los cronómetros, tiempos y puestos tras pedir confirmación. Usa **Añadir** para empezar una lista nueva. Los nombres automáticos vuelven a comenzar en **Participante 1**. Las URL de OBS de los participantes anteriores dejan de funcionar.
 
+En **Configuración**, usa **Alineación general de nombres** para elegir izquierda, centro o derecha. Los participantes nuevos heredan esa opción, con el centro como valor inicial. Los nombres con una posición propia la conservan. En sus **Ajustes** puedes seleccionar **Usar alineación general**. [Ver dónde se configura](source-code/docs/alineacion-general.png).
+
 Las tarjetas ajustan su tamaño al espacio disponible. Si ya no caben con controles legibles, usa las flechas junto a **Participantes**. Los controles generales siguen actuando sobre todos los participantes, incluidos los de otras páginas.
 
 ## Transmitir

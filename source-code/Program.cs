@@ -270,6 +270,7 @@ app.MapPost("/api/settings", (HttpRequest req, Settings settings) =>
             }
         if (settings.Theme is "claro" or "oscuro" or "bosque" or "oceano" or "crepusculo" or "lavanda" or "terracota" or "arena" or "grafito" or "aurora") race.Theme = settings.Theme;
         if (settings.Podium is not null) race.Podium = settings.Podium.Clean();
+        if (settings.DefaultAlignment is "left" or "center" or "right") race.DefaultAlignment = settings.DefaultAlignment;
         if (settings.Look is not null)
         {
             race.Look = settings.Look.Clean();
@@ -286,7 +287,8 @@ app.MapPost("/api/settings", (HttpRequest req, Settings settings) =>
         if (timer is not null)
         {
             if (!string.IsNullOrWhiteSpace(settings.Name)) timer.Name = settings.Name.Trim()[..Math.Min(settings.Name.Trim().Length, 80)];
-            if (settings.Alignment is "left" or "center" or "right") timer.Alignment = settings.Alignment;
+            if (settings.Alignment == "inherit") timer.Alignment = null;
+            else if (settings.Alignment is "left" or "center" or "right") timer.Alignment = settings.Alignment;
             if (settings.Inherit) timer.Look = null;
             if (settings.TimerLook is not null) timer.Look = settings.TimerLook.Clean();
             if (timer.State == "ready")
@@ -302,7 +304,8 @@ app.MapPost("/api/settings", (HttpRequest req, Settings settings) =>
 
 object View(TimerEntry timer, long now) => new
 {
-    timer.Id, timer.Name, timer.State, timer.Place, timer.Down, timer.Alignment,
+    timer.Id, timer.Name, timer.State, timer.Place, timer.Down,
+    alignment = timer.Alignment ?? race.DefaultAlignment,
     value = timer.Value(now), look = timer.Look ?? race.Look
 };
 static bool ValidAudio(string name) => name == "start" || int.TryParse(name, out var n) && n > 0 && n.ToString() == name;
@@ -325,7 +328,7 @@ record Command(int Id, string Action);
 record RaceEvent(long Sequence, string Kind, string Name, int Place, long Value, Look? Look, string? Sound);
 record Settings(int Id, int? Count, int? Remove, string? Theme, Look? Look, bool ApplyAll,
     Look? TimerLook, bool Inherit, string? Name, bool? Down, long? Initial, Dictionary<string,string>? Keys,
-    string? Alignment, PodiumDesign? Podium);
+    string? Alignment, PodiumDesign? Podium, string? DefaultAlignment);
 
 class Race
 {
@@ -344,6 +347,7 @@ class Race
     public int NextId { get; set; } = 2;
     public int NextParticipantNumber { get; set; }
     public string Theme { get; set; } = "oscuro";
+    public string DefaultAlignment { get; set; } = "center";
     public Look Look { get; set; } = new();
     public Dictionary<string, string> Keys { get; set; } = new();
     [System.Text.Json.Serialization.JsonIgnore] public int Place { get; set; }
@@ -353,7 +357,7 @@ class TimerEntry
 {
     public int Id { get; set; }
     public string Name { get; set; } = "";
-    public string Alignment { get; set; } = "left";
+    public string? Alignment { get; set; }
     public bool Down { get; set; }
     public long Initial { get; set; }
     public Look? Look { get; set; }

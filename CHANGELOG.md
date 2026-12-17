@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.4
+
+- Alineación general de nombres a la izquierda, al centro o a la derecha. Los participantes nuevos heredan el centro por defecto y pueden conservar una posición propia.
+
 ## 0.2.3
 
 - Los nombres automáticos vuelven a comenzar en Participante 1 al vaciar la lista. Los identificadores de OBS se conservan como valores independientes.

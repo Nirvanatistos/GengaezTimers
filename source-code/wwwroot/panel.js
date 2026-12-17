@@ -5,6 +5,7 @@ const actions = { start:'Iniciar', pause:'Pausar', stop:'Detener', reset:'Reinic
 const themes = { claro:'Claro', oscuro:'Oscuro', bosque:'Bosque', oceano:'Océano',
   crepusculo:'Crepúsculo', lavanda:'Lavanda', terracota:'Terracota', arena:'Arena',
   grafito:'Grafito', aurora:'Aurora' };
+const alignmentOptions = `<option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option>`;
 const labels = { ready:'Listo', running:'En carrera', paused:'En pausa', held:'Detenido', confirm:'Por confirmar', finished:'Finalizado' };
 const local = 'http://127.0.0.1:' + location.port;
 const fragment = new URLSearchParams(location.hash.slice(1)).get('key');
@@ -81,7 +82,7 @@ function confirmAction(title, message, work) {
 function createCard(id) {
   const element = document.createElement('article');
   element.className = 'timer-card';
-  element.innerHTML = '<div class="timer-heading"><span class="badge"></span><button class="remove-timer" type="button">×</button></div><div class="nick-row" data-alignment="left"><h3 tabindex="0"></h3></div><div class="clock-slot"><output class="clock"></output></div><div class="card-controls"></div>';
+  element.innerHTML = '<div class="timer-heading"><span class="badge"></span><button class="remove-timer" type="button">×</button></div><div class="nick-row" data-alignment="center"><h3 tabindex="0"></h3></div><div class="clock-slot"><output class="clock"></output></div><div class="card-controls"></div>';
   const controls = Object.fromEntries(Object.keys(actions).map(action => [action, control(id, action)]));
   const finish = button('Confirmar llegada', () => confirmFinish(id), true);
   finish.classList.add('confirm-timer');
@@ -249,10 +250,12 @@ $('settings').onclick = () => {
   if (!state) return;
   const { race } = state;
   modal('Configuración', `<div class="pair"><label>Cantidad mínima de participantes<input type="number" name="count" min="0" max="1000" value="${race.timers.length}" required></label>
-    <label>Tema<select name="theme">${Object.entries(themes).map(([id,name]) => `<option value="${id}">${name}</option>`).join('')}</select></label></div>${lookFields(race.look)}
+    <label>Tema<select name="theme">${Object.entries(themes).map(([id,name]) => `<option value="${id}">${name}</option>`).join('')}</select></label></div>
+    <label>Alineación general de nombres<select name="defaultAlignment">${alignmentOptions}</select></label>${lookFields(race.look)}
     <label class="check"><input type="checkbox" name="applyAll">Aplicar también a los participantes personalizados</label>${keyFields()}`,
-  f => api('settings', {count:+f.get('count'), theme:f.get('theme'), look:readLook(f), applyAll:f.has('applyAll'), keys:readKeys(f)}));
+  f => api('settings', {count:+f.get('count'), theme:f.get('theme'), defaultAlignment:f.get('defaultAlignment'), look:readLook(f), applyAll:f.has('applyAll'), keys:readKeys(f)}));
   $('form').elements.theme.value = race.theme;
+  $('form').elements.defaultAlignment.value = race.defaultAlignment;
   fillKeys(race.keys);
 };
 $('add').onclick = async () => {
@@ -273,7 +276,7 @@ function timerSettings(id) {
   const runtime = state.timers.find(t => t.id === id);
   const disabled = runtime.state === 'ready' ? '' : ' disabled';
   modal('Ajustes del participante', `<label>Nick<input name="nick" maxlength="80" required></label>
-    <label>Alinear nombre<select name="alignment"><option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option></select></label><div class="pair">
+    <label>Alinear nombre<select name="alignment"><option value="inherit">Usar alineación general</option>${alignmentOptions}</select></label><div class="pair">
     <label>Sentido<select name="down"${disabled}><option value="0">Ascendente</option><option value="1">Regresivo</option></select></label>
     <label>Inicio regresivo (segundos)<input name="initial" type="number" min="-3599999.999" max="3599999.999" step="0.001" value="${timer.initial/1000}"${disabled}></label></div>
     <label class="check"><input name="inherit" type="checkbox"${checked(!timer.look)}>Usar aspecto general</label>${lookFields(runtime.look)}${keyFields()}`,
@@ -281,7 +284,7 @@ function timerSettings(id) {
       initial:f.has('initial') ? Math.round(+f.get('initial') * 1000) : undefined,
       inherit:f.has('inherit'), timerLook:f.has('inherit') ? undefined : readLook(f), keys:readKeys(f)}));
   $('form').elements.nick.value = timer.name;
-  $('form').elements.alignment.value = timer.alignment;
+  $('form').elements.alignment.value = timer.alignment ?? 'inherit';
   $('form').elements.down.value = timer.down ? '1' : '0';
   fillKeys(timer.keys);
 }
