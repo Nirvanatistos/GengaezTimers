@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.2.1
+
+- El instalador y el desinstalador cierran la instancia correspondiente para liberar las DLL antes de reemplazarlas o retirarlas.
+- La desinstalación permite limpiar también ajustes, sonidos y logo.
+- Icono de cronómetro para el instalador, el ejecutable y el panel.
+
 ## 0.2.0
 
 - Diez temas, diez tipografías, navegación superior compacta y controles de carrera en una grilla 2 × 2.

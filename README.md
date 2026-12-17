@@ -8,7 +8,7 @@ CronÃ³metros de carrera para Gengaez Productions. La aplicaciÃ³n mantiene el
 
 1. Ejecuta **dist/GengaezTimers-Setup.exe** y sigue el asistente en espaÃ±ol. Es una instalaciÃ³n por usuario sin permisos de administrador.
 2. Busca **Gengaez Timers** en Inicio. Se abrirÃ¡ el panel en el navegador. MantÃ©n abierta la consola durante el evento. Pulsa **Ctrl+C** en esa ventana para cerrar el servidor.
-3. Para desinstalar, cierra el servidor y elige **Desinstalar Gengaez Timers** en Inicio o en **ConfiguraciÃ³n de Windows â†’ Aplicaciones instaladas**. Se conservan tus ajustes y sonidos.
+3. Para desinstalar, elige **Desinstalar Gengaez Timers** en Inicio o en **ConfiguraciÃ³n de Windows â†’ Aplicaciones instaladas**. La desinstalación cierra el programa y elimina los archivos de instalación y actualización. Puedes elegir si quieres conservar o borrar tus ajustes, sonidos y logo.
 
 Para controlar desde otro dispositivo, cierra el servidor y abre **Gengaez Timers - Red local** desde Inicio. Conecta ambos dispositivos a la misma red y copia el enlace de control desde **TransmisiÃ³n**. Si Windows pregunta, habilita el acceso en redes privadas. Trata ese enlace como una contraseÃ±a. Se genera uno nuevo al reiniciar el servidor.
 
