@@ -473,7 +473,7 @@ if (!sessionStorage.getItem('splashShown')) {
   const splash = $('splash');
   const img = splash.querySelector('img');
   img.onload = () => { splash.hidden = false; setTimeout(() => { splash.hidden = true; }, 1100); };
-  img.src = '/assets/splash.png';
+  img.src = '/startup-logo.png';
   sessionStorage.setItem('splashShown', 'yes');
 }
 const logo = $('brand-logo');

@@ -18,7 +18,7 @@ Para controlar desde otro dispositivo, cierra el servidor y abre **Gengaez Timer
 2. Haz doble clic en el nombre para editarlo. Arrástralo hacia la izquierda, el centro o la derecha de su fila para alinearlo. También puedes cambiar la alineación y el sentido del cronómetro en **Ajustes**. El inicio regresivo se escribe en segundos, por ejemplo 90 para un minuto y medio. El cronómetro sigue bajo cero.
 3. Define el aspecto general y las excepciones en cada tarjeta. Arrastra la barra de tamaño. Por defecto se usa un verde pastel y la marca final queda en amarillo. El formato inicial muestra horas, minutos y segundos enteros. Puedes elegir dos decimales para centésimas o tres para milésimas y usar cualquiera de las diez tipografías.
 4. Configura atajos como **Ctrl+Shift+F8**. Los atajos globales de Windows funcionan con otra aplicación al frente. El panel indica cuando Windows no puede registrar una combinación. Las teclas se asignan al PC que ejecuta el programa.
-5. Pulsa **Iniciar todos**. Puedes pausar un participante y reanudarlo sin afectar al resto. **Detener** congela la marca y pide confirmación. Al confirmar se asigna el siguiente puesto. Si dejas el cronómetro detenido, podrás reanudarlo o reiniciarlo. **Reiniciar todos** devuelve los cronómetros a su inicio y limpia la clasificación. **Vaciar participantes** elimina los cronómetros, tiempos y puestos tras pedir confirmación. Usa **Añadir** para empezar una lista nueva.
+5. Pulsa **Iniciar todos**. Puedes pausar un participante y reanudarlo sin afectar al resto. **Detener** congela la marca y pide confirmación. Al confirmar se asigna el siguiente puesto. Si dejas el cronómetro detenido, podrás reanudarlo o reiniciarlo. **Reiniciar todos** devuelve los cronómetros a su inicio y limpia la clasificación. **Vaciar participantes** elimina los cronómetros, tiempos y puestos tras pedir confirmación. Usa **Añadir** para empezar una lista nueva. Los nombres automáticos vuelven a comenzar en **Participante 1**. Las URL de OBS de los participantes anteriores dejan de funcionar.
 
 Las tarjetas ajustan su tamaño al espacio disponible. Si ya no caben con controles legibles, usa las flechas junto a **Participantes**. Los controles generales siguen actuando sobre todos los participantes, incluidos los de otras páginas.
 
@@ -40,9 +40,9 @@ Abre **Transmisión → Diseñar anuncio**. Elige Campeonato, Neón o Editorial 
 
 ## Personalizar el logo y el arranque
 
-Guarda tu imagen con el nombre **logo.png** en **%LOCALAPPDATA%\GengaezTimers**. Puedes pegar esa ruta en la barra del Explorador después de abrir Gengaez Timers al menos una vez. Recarga el panel para ver el logo a la izquierda del título. La imagen conserva su proporción y admite transparencia. Esta carpeta se conserva al reinstalar o actualizar.
+El programa incluye el logo de Gengaez Productions en el encabezado y en la [pantalla de arranque](source-code/docs/splash.png). Se ajusta a cada espacio y conserva su transparencia.
 
-Reemplaza **wwwroot/assets/splash.png** por tu PNG, con transparencia si quieres. Se muestra al abrir el panel por primera vez en una pestaña. Los ajustes y sonidos se guardan en **%LOCALAPPDATA%\GengaezTimers**. Cada inicio del programa prepara una carrera nueva.
+Para personalizarlo, guarda **logo.png** en **%LOCALAPPDATA%\GengaezTimers** y recarga el panel. Para usar una imagen distinta al abrir el panel, guarda **splash.png** en la misma carpeta. Si ya personalizaste el splash en **wwwroot/assets/splash.png**, el programa sigue reconociendo esa imagen. El splash se muestra una vez por pestaña.
 
 ## Código y publicación
 

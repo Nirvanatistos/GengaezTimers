@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.2.3
+
+- Los nombres automáticos vuelven a comenzar en Participante 1 al vaciar la lista. Los identificadores de OBS se conservan como valores independientes.
+- Logo oficial de Gengaez Productions incorporado al encabezado y al splash.
+
 ## 0.2.2
 
 - El botón Vaciar participantes elimina todos los cronómetros y la clasificación tras confirmar, y permite comenzar una lista nueva desde cero.

@@ -17,6 +17,8 @@ var race = File.Exists(stateFile)
     ? JsonSerializer.Deserialize<Race>(File.ReadAllText(stateFile), options)!
     : new Race();
 race.UpgradeAppearance();
+if (race.NextParticipantNumber < 1)
+    race.NextParticipantNumber = race.Timers.Count == 0 ? 1 : race.NextId;
 var gate = new object();
 var clock = Stopwatch.StartNew();
 var events = new List<RaceEvent>();
@@ -106,10 +108,30 @@ app.Use(async (context, next) =>
     await next(context);
 });
 app.UseStaticFiles();
-app.MapGet("/brand-logo.png", () =>
+string BrandLogo()
 {
-    var logo = Path.Combine(data, "logo.png");
-    return File.Exists(logo) ? Results.File(logo, "image/png") : Results.NotFound();
+    var selectedLogo = Path.Combine(data, "logo.png");
+    return File.Exists(selectedLogo)
+        ? selectedLogo
+        : Path.Combine(app.Environment.WebRootPath, "assets", "gengaez-logo.png");
+}
+
+app.MapGet("/brand-logo.png", () => Results.File(BrandLogo(), "image/png"));
+app.MapGet("/startup-logo.png", () =>
+{
+    var selectedSplash = Path.Combine(data, "splash.png");
+    if (File.Exists(selectedSplash)) return Results.File(selectedSplash, "image/png");
+
+    // Previous installers and updates preserved the splash in the application directory.
+    const string previousDefault = "A812435B4A520EB9AB450D49A760729E4393D20C361B37BA82E4EE04F1689A06";
+    var previousSplash = Path.Combine(app.Environment.WebRootPath, "assets", "splash.png");
+    if (File.Exists(previousSplash))
+    {
+        using var stream = File.OpenRead(previousSplash);
+        if (Convert.ToHexString(SHA256.HashData(stream)) != previousDefault)
+            return Results.File(previousSplash, "image/png");
+    }
+    return Results.File(BrandLogo(), "image/png");
 });
 app.MapPost("/api/pin", (HttpContext ctx) =>
 {
@@ -216,6 +238,7 @@ app.MapPost("/api/action", (HttpRequest req, Command command) =>
         lock (gate)
         {
             race.Timers.Clear();
+            race.NextParticipantNumber = 1;
             ResetResults();
             UpdateHotkeys();
             Save();
@@ -242,7 +265,8 @@ app.MapPost("/api/settings", (HttpRequest req, Settings settings) =>
             while (race.Timers.Count < count)
             {
                 int id = race.NextId++;
-                race.Timers.Add(new TimerEntry { Id = id, Name = $"Participante {id}" });
+                int number = race.NextParticipantNumber++;
+                race.Timers.Add(new TimerEntry { Id = id, Name = $"Participante {number}" });
             }
         if (settings.Theme is "claro" or "oscuro" or "bosque" or "oceano" or "crepusculo" or "lavanda" or "terracota" or "arena" or "grafito" or "aurora") race.Theme = settings.Theme;
         if (settings.Podium is not null) race.Podium = settings.Podium.Clean();
@@ -318,6 +342,7 @@ class Race
     }
 
     public int NextId { get; set; } = 2;
+    public int NextParticipantNumber { get; set; }
     public string Theme { get; set; } = "oscuro";
     public Look Look { get; set; } = new();
     public Dictionary<string, string> Keys { get; set; } = new();
