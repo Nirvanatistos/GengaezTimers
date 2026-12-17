@@ -113,3 +113,6 @@ dialog{box-shadow:0 24px 90px #0008} dialog::backdrop{background:#101522bc;backd
   #global{width:auto}
   #global button{min-height:26px}
 }
+
+#empty-timers{align-self:start;padding:16px 12px;text-align:center;border:1px dashed var(--line);border-radius:10px}
+@media(max-width:430px){.participants .actions:last-child{gap:4px}.participants button{padding-inline:6px}}

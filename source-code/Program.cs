@@ -82,14 +82,16 @@ void Apply(int id, string action)
             }
         }
         if (action == "start" && started) AddEvent("start");
-        if (action == "reset" && id == 0)
-        {
-            race.Place = 0;
-            events.Clear();
-            AddEvent("reset");
-        }
+        if (action == "reset" && id == 0) ResetResults();
         Save();
     }
+}
+
+void ResetResults()
+{
+    race.Place = 0;
+    events.Clear();
+    AddEvent("reset");
 }
 
 bool Authorized(HttpRequest request) => request.Headers["X-Race-Key"] == token;
@@ -208,6 +210,18 @@ app.MapDelete("/api/audio/{name}", (HttpRequest req, string name) =>
 app.MapPost("/api/action", (HttpRequest req, Command command) =>
 {
     if (!Authorized(req)) return Results.Unauthorized();
+    if (command.Action == "clear")
+    {
+        if (command.Id != 0) return Results.BadRequest();
+        lock (gate)
+        {
+            race.Timers.Clear();
+            ResetResults();
+            UpdateHotkeys();
+            Save();
+        }
+        return Results.Ok();
+    }
     if (command.Action is not ("start" or "pause" or "stop" or "cancel" or "finish" or "reset"))
         return Results.BadRequest();
     Apply(command.Id, command.Action);
@@ -216,7 +230,7 @@ app.MapPost("/api/action", (HttpRequest req, Command command) =>
 app.MapPost("/api/settings", (HttpRequest req, Settings settings) =>
 {
     if (!Authorized(req)) return Results.Unauthorized();
-    if (settings.Count is < 1 or > 1000) return Results.BadRequest();
+    if (settings.Count is < 0 or > 1000) return Results.BadRequest();
     lock (gate)
     {
         if (settings.Remove is int remove)

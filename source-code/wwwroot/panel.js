@@ -248,7 +248,7 @@ const readKeys = f => Object.fromEntries(Object.keys(actions).map(id => [id, f.g
 $('settings').onclick = () => {
   if (!state) return;
   const { race } = state;
-  modal('Configuración', `<div class="pair"><label>Cantidad mínima de participantes<input type="number" name="count" min="1" max="1000" value="${race.timers.length}" required></label>
+  modal('Configuración', `<div class="pair"><label>Cantidad mínima de participantes<input type="number" name="count" min="0" max="1000" value="${race.timers.length}" required></label>
     <label>Tema<select name="theme">${Object.entries(themes).map(([id,name]) => `<option value="${id}">${name}</option>`).join('')}</select></label></div>${lookFields(race.look)}
     <label class="check"><input type="checkbox" name="applyAll">Aplicar también a los participantes personalizados</label>${keyFields()}`,
   f => api('settings', {count:+f.get('count'), theme:f.get('theme'), look:readLook(f), applyAll:f.has('applyAll'), keys:readKeys(f)}));
@@ -265,6 +265,9 @@ $('add').onclick = async () => {
   }
   $('add').disabled = state.race.timers.length >= 1000;
 };
+$('clear').onclick = () => confirmAction('Vaciar participantes',
+  'Esta acción eliminará todos los participantes y sus tiempos y puestos. ¿Quieres continuar?',
+  () => command(0, 'clear'));
 function timerSettings(id) {
   const timer = state.race.timers.find(t => t.id === id);
   const runtime = state.timers.find(t => t.id === id);
@@ -421,6 +424,10 @@ async function loadState() {
     document.documentElement.dataset.theme = state.race.theme;
     $('summary').textContent = `${state.timers.length} participantes · ${state.timers.filter(t => t.state === 'running').length} en carrera`;
     if (state.hotkeyErrors.length) notice(state.hotkeyErrors.join(' · '));
+    const empty = state.timers.length === 0;
+    $('clear').disabled = empty;
+    $('empty-timers').hidden = !empty;
+    for (const button of $('global').querySelectorAll('button')) button.disabled = empty;
     const available = new Set(state.timers.map(t => t.id));
     for (const [id, card] of cards) if (!available.has(id)) { clockObserver.unobserve(card.clock.parentElement); card.element.remove(); cards.delete(id); }
     for (const timer of state.timers) {

@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.2
+
+- El botón Vaciar participantes elimina todos los cronómetros y la clasificación tras confirmar, y permite comenzar una lista nueva desde cero.
+
 ## 0.2.1
 
 - El instalador y el desinstalador cierran la instancia correspondiente para liberar las DLL antes de reemplazarlas o retirarlas.
