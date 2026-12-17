@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.3.1
+
+- El botón Deshacer llegada aparece directamente en las tarjetas de los participantes finalizados.
+
 ## 0.3.0
 
 - Todos los estados de la tarjeta aparecen centrados encima del nombre.

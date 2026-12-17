@@ -98,6 +98,10 @@ button:is(.action-start,.action-pause,.action-reset):hover:not(:disabled){filter
 .awaiting-finish .card-controls :is(.action-stop,.action-reset){display:none}
 .awaiting-finish .card-controls button:nth-child(6){grid-area:2 / 3}
 .confirm-timer{grid-area:2 / 1 / 3 / 3}
+.card-controls .undo-finish{
+  grid-area:1 / 1 / 2 / 3;background:#28364b;color:#f0f6ff;border-color:#6685a5;font-weight:750
+}
+.card-controls .undo-finish:hover{background:#374b66}
 dialog.wide{width:min(810px,calc(100% - 24px))}
 dialog{box-shadow:0 24px 90px #0008} dialog::backdrop{background:#101522bc;backdrop-filter:blur(3px)}
 .podium-preview{max-width:min(100%,61dvh);justify-self:center}

@@ -95,11 +95,14 @@ function createCard(id) {
   const controls = Object.fromEntries(Object.keys(actions).map(action => [action, control(id, action)]));
   const finish = button('Confirmar llegada', () => confirmFinish(id), true);
   finish.classList.add('confirm-timer');
+  const undo = button('Deshacer llegada', () => raceDecision(card.timer, 'undo'));
+  undo.classList.add('undo-finish');
+  undo.hidden = true;
   element.querySelector('.card-controls').append(controls.start, controls.pause,
     button('Copiar URL OBS', () => copy(overlayUrl('/t/' + id))),
-    controls.stop, controls.reset, button('Ajustes', () => timerSettings(id)), finish);
+    controls.stop, controls.reset, button('Ajustes', () => timerSettings(id)), finish, undo);
   const card = {element, controls, name:element.querySelector('h3'), status:element.querySelector('.badge'),
-    clock:element.querySelector('output'), place:element.querySelector('.finish-place'), finish, remove:element.querySelector('.remove-timer'),
+    clock:element.querySelector('output'), place:element.querySelector('.finish-place'), finish, undo, remove:element.querySelector('.remove-timer'),
     nickRow:element.querySelector('.nick-row'), width:0, height:0};
   card.remove.onclick = () => confirmAction('Eliminar participante',
     '¿Eliminar a ' + card.timer.name + '? Su enlace dejará de mostrar el cronómetro.',
@@ -311,7 +314,7 @@ function timerSettings(id) {
   $('form').elements.alignment.value = timer.alignment ?? 'inherit';
   $('form').elements.down.value = timer.down ? '1' : '0';
   fillKeys(timer.keys);
-  const decisions = { finished:['undo','Deshacer llegada'], ready:['dns','Marcar ausencia'] };
+  const decisions = { ready:['dns','Marcar ausencia'] };
   const decision = decisions[runtime.state] ||
     (['running','paused','held','confirm'].includes(runtime.state) ? ['dnf','Marcar abandono'] : null);
   if (decision) $('fields').prepend(button(decision[1], () => raceDecision(runtime, decision[0])));
@@ -555,6 +558,10 @@ async function loadState() {
       card.place.textContent = ranked ? `${timer.place}° lugar` : '';
       card.place.dataset.place = ranked ? timer.place : '';
       card.finish.hidden = timer.state !== 'confirm';
+      const finished = timer.state === 'finished';
+      card.undo.hidden = !finished;
+      card.controls.start.hidden = finished;
+      card.controls.pause.hidden = finished;
       card.element.classList.toggle('awaiting-finish', !card.finish.hidden);
       card.controls.start.disabled = !['ready','paused','held','confirm'].includes(timer.state);
       card.controls.pause.disabled = timer.state !== 'running';
