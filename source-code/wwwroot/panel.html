@@ -4,13 +4,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gengaez Timers</title>
 <link rel="stylesheet" href="/style.css">
-<body>
-<header><div class="brand"><span>GENGAEZ PRODUCTIONS</span><h1>Race Timers</h1></div>
+<link rel="stylesheet" href="/podium.css">
+<body class="dashboard">
+<header><div class="identity"><img id="brand-logo" alt="" hidden><div class="brand"><span>GENGAEZ PRODUCTIONS</span><h1>Race Timers</h1></div></div>
 <nav><button id="settings">Configuración</button><button id="broadcast">Transmisión</button><a href="/guia.html" target="_blank">Ayuda</a></nav></header>
 <main>
 <section class="race"><div><h2>Control de carrera</h2><p id="summary"></p></div><div id="global" class="actions"></div></section>
 <p id="notice" role="status"></p>
-<div class="section"><h2>Participantes</h2><button id="add">+ Añadir</button></div>
+<div class="section participants"><h2>Participantes</h2><div id="pages" class="actions" hidden><button id="prev-page" aria-label="Página anterior">‹</button><span id="page-number"></span><button id="next-page" aria-label="Página siguiente">›</button></div><button id="add">+ Añadir</button></div>
 <section id="timers" class="grid"></section>
 </main>
 <dialog id="modal"><form id="form"><div class="section"><h2 id="modal-title"></h2><button type="button" id="close" aria-label="Cerrar">✕</button></div><div id="fields"></div><div id="dialog-actions" class="actions"></div></form></dialog>

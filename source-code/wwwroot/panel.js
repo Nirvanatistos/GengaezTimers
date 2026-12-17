@@ -1,6 +1,10 @@
-import { format, paint, current } from './clock.js';
+import { format, paint, current, fitClock, fonts } from './clock.js';
+import { podiumStage, renderPodium, replayPodium, podiumParts, podiumThemes } from './podium.js';
 const $ = id => document.getElementById(id);
 const actions = { start:'Iniciar', pause:'Pausar', stop:'Detener', reset:'Reiniciar' };
+const themes = { claro:'Claro', oscuro:'Oscuro', bosque:'Bosque', oceano:'Océano',
+  crepusculo:'Crepúsculo', lavanda:'Lavanda', terracota:'Terracota', arena:'Arena',
+  grafito:'Grafito', aurora:'Aurora' };
 const labels = { ready:'Listo', running:'En carrera', paused:'En pausa', held:'Detenido', confirm:'Por confirmar', finished:'Finalizado' };
 const local = 'http://127.0.0.1:' + location.port;
 const fragment = new URLSearchParams(location.hash.slice(1)).get('key');
@@ -27,7 +31,7 @@ async function api(path, body, method = body === undefined ? 'GET' : 'POST') {
   return method === 'GET' ? response.json() : undefined;
 }
 async function run(work) {
-  try { await work(); await refresh(); return true; }
+  try { await work(); await activeRefresh; await refresh(); return true; }
   catch (error) { notice(error.message); return false; }
 }
 function button(label, click, primary = false) {
@@ -39,31 +43,147 @@ function button(label, click, primary = false) {
   return b;
 }
 const command = (id, action) => api('action', {id, action});
-function controls(id) {
-  return Object.entries(actions).map(([action, name]) => button(id ? name : name + ' todos', () => {
-    if (!id && action === 'reset' && !confirm('¿Reiniciar toda la carrera y borrar los puestos?')) return;
+function control(id, action) {
+  const label = actions[action] + (id ? '' : ' todos');
+  const b = button(label, () => {
+    if (action === 'reset') {
+      const name = state?.timers.find(t => t.id === id)?.name;
+      confirmAction(label, id ? '¿Reiniciar el cronómetro de ' + name + '?' :
+        '¿Reiniciar todos los cronómetros y borrar los puestos?', () => command(id, action));
+      return;
+    }
     run(() => command(id, action));
-  }, action === 'start'));
+  });
+  b.classList.add('action-' + action);
+  return b;
 }
-$('global').append(...controls(0));
+$('global').append(...['start','stop','pause','reset'].map(action => control(0, action)));
+function ask(title, message, accept, danger = false) {
+  modal(title, '');
+  const text = document.createElement('p');
+  text.textContent = message;
+  $('fields').append(text);
+  const safe = button('Cancelar', () => $('modal').close());
+  const response = button(title, async () => {
+    response.disabled = true;
+    try { await accept(); }
+    finally { response.disabled = false; }
+  }, !danger);
+  if (danger) response.classList.add('action-reset');
+  $('dialog-actions').append(safe, response);
+  safe.focus();
+}
+function confirmAction(title, message, work) {
+  ask(title, message, async () => {
+    if (await run(work)) $('modal').close();
+  }, true);
+}
 function createCard(id) {
   const element = document.createElement('article');
-  element.innerHTML = '<div class="heading"><h3></h3><span class="badge"></span></div><output class="clock"></output><div class="actions"></div><div class="actions card-links"></div>';
-  const buttons = controls(id);
-  element.querySelector('.actions').append(...buttons);
-  element.querySelector('.card-links').append(
-    button('Confirmar llegada', () => confirmFinish(id), true),
+  element.className = 'timer-card';
+  element.innerHTML = '<div class="timer-heading"><span class="badge"></span><button class="remove-timer" type="button">×</button></div><div class="nick-row" data-alignment="left"><h3 tabindex="0"></h3></div><div class="clock-slot"><output class="clock"></output></div><div class="card-controls"></div>';
+  const controls = Object.fromEntries(Object.keys(actions).map(action => [action, control(id, action)]));
+  const finish = button('Confirmar llegada', () => confirmFinish(id), true);
+  finish.classList.add('confirm-timer');
+  element.querySelector('.card-controls').append(controls.start, controls.pause,
     button('Copiar URL OBS', () => copy(overlayUrl('/t/' + id))),
-    button('Ajustes', () => timerSettings(id))
-  );
-  $('timers').append(element);
-  const card = {element, buttons, name:element.querySelector('h3'), status:element.querySelector('.badge'), clock:element.querySelector('output'), finish:element.querySelector('.card-links button')};
+    controls.stop, controls.reset, button('Ajustes', () => timerSettings(id)), finish);
+  const card = {element, controls, name:element.querySelector('h3'), status:element.querySelector('.badge'),
+    clock:element.querySelector('output'), finish, remove:element.querySelector('.remove-timer'),
+    nickRow:element.querySelector('.nick-row'), width:0, height:0};
+  card.remove.onclick = () => confirmAction('Eliminar participante',
+    '¿Eliminar a ' + card.timer.name + '? Su enlace dejará de mostrar el cronómetro.',
+    () => api('settings', {remove:id}));
+  attachNameControls(card, id);
   cards.set(id, card);
+  $('timers').append(element);
+  slotCards.set(card.clock.parentElement, card);
+  clockObserver.observe(card.clock.parentElement);
   return card;
+}
+function attachNameControls(card, id) {
+  const {name, nickRow} = card;
+  name.title = 'Doble clic para editar. Arrastra para alinear.';
+  function edit() {
+    if (card.editing) return;
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    input.value = card.timer.name;
+    input.required = true;
+    input.maxLength = 80;
+    input.setAttribute('aria-label','Nombre del participante');
+    form.append(input);
+    card.editing = true;
+    name.hidden = true;
+    nickRow.append(form);
+    let ended = false;
+    function done(save) {
+      if (ended) return;
+      ended = true;
+      const value = input.value.trim();
+      form.remove();
+      name.hidden = false;
+      card.editing = false;
+      if (save && value && value !== card.timer.name) run(() => api('settings', {id, name:value}));
+    }
+    form.onsubmit = event => { event.preventDefault(); done(true); name.focus(); };
+    input.onblur = () => done(true);
+    input.onkeydown = event => { if (event.key === 'Escape') { done(false); name.focus(); } };
+    input.focus();
+    input.select();
+  }
+  name.ondblclick = edit;
+  name.onkeydown = event => {
+    if (event.key === 'Enter' || event.key === 'F2') { event.preventDefault(); edit(); }
+    if (event.altKey && ['ArrowLeft','ArrowDown','ArrowRight'].includes(event.key)) {
+      event.preventDefault();
+      const alignment = {ArrowLeft:'left', ArrowDown:'center', ArrowRight:'right'}[event.key];
+      run(() => api('settings', {id, alignment}));
+    }
+  };
+  function zone(x) {
+    const rect = nickRow.getBoundingClientRect();
+    const ratio = (x - rect.left) / rect.width;
+    return ratio < 1/3 ? 'left' : ratio > 2/3 ? 'right' : 'center';
+  }
+  name.onpointerdown = event => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    const controller = new AbortController();
+    const {signal} = controller;
+    const start = event.clientX;
+    const idToTrack = event.pointerId;
+    let dragging = false;
+    window.addEventListener('pointermove', move => {
+      if (move.pointerId !== idToTrack) return;
+      if (!dragging && Math.abs(move.clientX - start) > 7) {
+        dragging = true;
+        nickRow.classList.add('aligning');
+      }
+      if (dragging) nickRow.dataset.alignment = zone(move.clientX);
+    }, {signal});
+    const stop = end => {
+      if (end.pointerId !== idToTrack) return;
+      controller.abort();
+      nickRow.classList.remove('aligning');
+      if (dragging && end.type === 'pointerup') {
+        const alignment = zone(end.clientX);
+        run(() => api('settings', {id, alignment}));
+      } else {
+        nickRow.dataset.alignment = card.timer.alignment;
+      }
+    };
+    window.addEventListener('pointerup', stop, {signal});
+    window.addEventListener('pointercancel', stop, {signal});
+    window.addEventListener('blur', () => {
+      controller.abort();
+      nickRow.classList.remove('aligning');
+      nickRow.dataset.alignment = card.timer.alignment;
+    }, {signal});
+  };
 }
 function confirmFinish(id) {
   const timer = state.timers.find(t => t.id === id);
-  modal('Confirmar llegada', '', null, 'finish');
+  modal('Confirmar llegada', '');
   const p = document.createElement('p');
   p.textContent = '¿Dar por finalizada la carrera de ' + timer.name + '?';
   $('fields').append(p);
@@ -82,6 +202,7 @@ async function copy(url) {
   }
 }
 function modal(title, html, save) {
+  $('modal').classList.toggle('wide', title === 'Diseñar anuncio');
   $('modal-title').textContent = title;
   $('fields').innerHTML = html;
   $('dialog-actions').replaceChildren();
@@ -103,7 +224,7 @@ function lookFields(look) {
   return `<fieldset><legend>Aspecto y formato</legend><div class="pair">
     <label>Color normal<input name="color" type="color" value="${look.color}"></label>
     <label>Color al finalizar<input name="finished" type="color" value="${look.finished}"></label>
-    <label>Tipografía<select name="font">${['Consolas','Arial','Segoe UI','Verdana','Georgia','Impact'].map(font => `<option${font === look.font ? ' selected' : ''}>${font}</option>`).join('')}</select></label>
+    <label>Tipografía<select name="font">${fonts.map(font => `<option${font === look.font ? ' selected' : ''}>${font}</option>`).join('')}</select></label>
     <label>Tamaño <output>${look.size} px</output><input type="range" name="size" min="12" max="320" value="${look.size}"></label>
     </div><div class="pair">${[['hours','Horas'],['minutes','Minutos'],['seconds','Segundos']].map(([id,label]) => `<label class="check"><input type="checkbox" name="${id}"${checked(look[id])}>${label}</label>`).join('')}
     <label>Decimales<select name="decimals">${[0,1,2,3].map(n => `<option${n === look.decimals ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -128,38 +249,46 @@ $('settings').onclick = () => {
   if (!state) return;
   const { race } = state;
   modal('Configuración', `<div class="pair"><label>Cantidad mínima de participantes<input type="number" name="count" min="1" max="1000" value="${race.timers.length}" required></label>
-    <label>Tema<select name="theme"><option value="oscuro">Oscuro</option><option value="claro">Claro</option><option value="bosque">Bosque</option><option value="oceano">Océano</option></select></label></div>${lookFields(race.look)}
+    <label>Tema<select name="theme">${Object.entries(themes).map(([id,name]) => `<option value="${id}">${name}</option>`).join('')}</select></label></div>${lookFields(race.look)}
     <label class="check"><input type="checkbox" name="applyAll">Aplicar también a los participantes personalizados</label>${keyFields()}`,
   f => api('settings', {count:+f.get('count'), theme:f.get('theme'), look:readLook(f), applyAll:f.has('applyAll'), keys:readKeys(f)}));
   $('form').elements.theme.value = race.theme;
   fillKeys(race.keys);
 };
-$('add').onclick = () => state && run(() => api('settings', {count:state.race.timers.length + 1}));
+$('add').onclick = async () => {
+  if (!state || $('add').disabled) return;
+  $('add').disabled = true;
+  if (await run(() => api('settings', {count:state.race.timers.length + 1}))) {
+    page = Math.ceil(state.timers.length / pageSize) - 1;
+    layout();
+    showPage();
+  }
+  $('add').disabled = state.race.timers.length >= 1000;
+};
 function timerSettings(id) {
   const timer = state.race.timers.find(t => t.id === id);
   const runtime = state.timers.find(t => t.id === id);
   const disabled = runtime.state === 'ready' ? '' : ' disabled';
-  modal('Ajustes del participante', `<label>Nick<input name="nick" maxlength="80" required></label><div class="pair">
+  modal('Ajustes del participante', `<label>Nick<input name="nick" maxlength="80" required></label>
+    <label>Alinear nombre<select name="alignment"><option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option></select></label><div class="pair">
     <label>Sentido<select name="down"${disabled}><option value="0">Ascendente</option><option value="1">Regresivo</option></select></label>
     <label>Inicio regresivo (segundos)<input name="initial" type="number" min="-3599999.999" max="3599999.999" step="0.001" value="${timer.initial/1000}"${disabled}></label></div>
     <label class="check"><input name="inherit" type="checkbox"${checked(!timer.look)}>Usar aspecto general</label>${lookFields(runtime.look)}${keyFields()}`,
-    f => api('settings', {id, name:f.get('nick'), down:f.has('down') ? f.get('down') === '1' : undefined,
+    f => api('settings', {id, name:f.get('nick'), alignment:f.get('alignment'), down:f.has('down') ? f.get('down') === '1' : undefined,
       initial:f.has('initial') ? Math.round(+f.get('initial') * 1000) : undefined,
       inherit:f.has('inherit'), timerLook:f.has('inherit') ? undefined : readLook(f), keys:readKeys(f)}));
   $('form').elements.nick.value = timer.name;
+  $('form').elements.alignment.value = timer.alignment;
   $('form').elements.down.value = timer.down ? '1' : '0';
   fillKeys(timer.keys);
-  if (state.race.timers.length > 1) $('dialog-actions').prepend(button('Quitar participante', async () => {
-    if (confirm('¿Quitar este participante? Su enlace dejará de mostrar el cronómetro.') &&
-        await run(() => api('settings', {remove:id}))) $('modal').close();
-  }));
 }
 $('broadcast').onclick = () => {
-  modal('Transmisión', `<button type="button" id="podium">Copiar URL de anuncios</button><div id="links"></div>
+  modal('Transmisión', `<div class="actions"><button type="button" id="podium">Copiar URL de anuncios</button><button type="button" id="edit-podium">Diseñar anuncio</button></div><div id="links"></div>
     <fieldset><legend>Sonidos en la transmisión</legend><label>Reproducir al<select id="sound-type"><option value="start">Iniciar la carrera</option><option value="place">Confirmar un puesto</option></select></label>
     <label id="place-label" hidden>Puesto<input id="place" type="number" min="1" value="1"></label>
     <label>Archivo de audio (máx. 20 MB)<input id="sound-file" type="file" accept="audio/*"></label>
     <div class="actions"><button id="upload" type="button">Guardar sonido</button><button id="clear-sound" type="button">Quitar sonido</button></div><p id="sound-status" role="status"></p></fieldset>`);
+  $('edit-podium').onclick = editPodium;
   $('podium').onclick = () => copy(overlayUrl('/podio'));
   for (const [i, link] of (pairing.addresses || []).entries()) $('links').append(button('Copiar control móvil · red ' + (i + 1), () => copy(link)));
   if (pairing.token && !pairing.addresses?.length) $('links').textContent = 'Para controlar desde el móvil, abre el lanzador de red local.';
@@ -182,10 +311,109 @@ $('broadcast').onclick = () => {
     catch (error) { $('sound-status').textContent = error.message; }
   };
 };
-let refreshing = false;
-async function refresh() {
-  if (refreshing) return;
-  refreshing = true;
+function editPodium() {
+  if (!state) return;
+  const design = structuredClone(state.race.podium);
+  const sample = {place:1, name:state.timers[0]?.name || 'Participante', time:'00:24:06'};
+  modal('Diseñar anuncio', `<div id="podium-preview" class="podium-preview" aria-label="Vista previa de 1280 × 720"></div>
+    <div class="section podium-toolbar"><span>1280 × 720 · Arrastra el texto para moverlo.</span><button id="replay" type="button">Reproducir</button></div>
+    <div class="pair"><label>Tema<select name="podium-theme">${Object.entries(podiumThemes).map(([id,name]) => `<option value="${id}">${name}</option>`).join('')}</select></label>
+    <label>Tipografía<select name="podium-font">${fonts.map(font => `<option>${font}</option>`).join('')}</select></label></div>
+    <div class="podium-controls">${Object.entries(podiumParts).map(([part,label]) => `<fieldset><legend>${label}</legend>
+      <div class="podium-axis"><label>X (%)<input type="number" name="${part}-x" min="8" max="92" required></label>
+      <label>Y (%)<input type="number" name="${part}-y" min="8" max="92" required></label></div>
+      <label>Tamaño (px)<input type="number" name="${part}-size" min="20" max="144" required></label></fieldset>`).join('')}</div>`,
+    () => api('settings', {podium:design}));
+  const stage = $('podium-preview');
+  const fields = $('form').elements;
+  podiumStage(stage);
+  fields['podium-theme'].value = design.theme;
+  fields['podium-font'].value = design.font;
+  const draw = () => renderPodium(stage, design, sample);
+  for (const part of Object.keys(podiumParts)) {
+    const item = stage.querySelector('[data-part=' + part + ']');
+    for (const prop of ['x','y','size']) {
+      const input = fields[part + '-' + prop];
+      input.value = design[part][prop];
+      input.oninput = () => {
+        if (!input.validity.valid) return;
+        design[part][prop] = +input.value;
+        draw();
+      };
+    }
+    let drag;
+    item.onpointerdown = event => {
+      if (event.button !== 0) return;
+      const rect = stage.getBoundingClientRect();
+      drag = { id:event.pointerId, x:event.clientX, y:event.clientY, width:rect.width,
+        height:rect.height, startX:design[part].x, startY:design[part].y };
+      item.setPointerCapture(event.pointerId);
+    };
+    item.onpointermove = event => {
+      if (drag?.id !== event.pointerId) return;
+      const x = drag.startX + (event.clientX - drag.x) / drag.width * 100;
+      const y = drag.startY + (event.clientY - drag.y) / drag.height * 100;
+      for (const [prop,value] of Object.entries({x,y})) {
+        design[part][prop] = Math.round(Math.max(8, Math.min(92, value)));
+        fields[part + '-' + prop].value = design[part][prop];
+      }
+      draw();
+    };
+    item.onlostpointercapture = () => { drag = undefined; };
+  }
+  fields['podium-theme'].onchange = event => { design.theme = event.target.value; draw(); };
+  fields['podium-font'].onchange = event => { design.font = event.target.value; draw(); };
+  $('replay').onclick = () => replayPodium(stage);
+  draw();
+  replayPodium(stage);
+}
+
+let page = 0, pageSize = 1;
+function showPage() {
+  if (!state) return;
+  const total = Math.max(1, Math.ceil(state.timers.length / pageSize));
+  page = Math.max(0, Math.min(total - 1, page));
+  $('pages').hidden = total === 1;
+  $('page-number').textContent = (page + 1) + ' / ' + total;
+  $('prev-page').disabled = page === 0;
+  $('next-page').disabled = page === total - 1;
+  state.timers.forEach((timer, index) => {
+    const card = cards.get(timer.id);
+    if (card) card.element.hidden = Math.floor(index / pageSize) !== page;
+  });
+}
+function layout() {
+  if (!state) return;
+  const grid = $('timers');
+  const width = grid.clientWidth;
+  const height = grid.clientHeight;
+  const columns = Math.max(1, Math.min(state.timers.length, Math.floor((width + 8) / 250)));
+  const rows = Math.max(1, Math.floor((height + 8) / 141));
+  pageSize = columns * rows;
+  grid.style.setProperty('--columns', columns);
+  grid.style.setProperty('--rows', Math.max(1, Math.min(rows, Math.ceil(state.timers.length / columns))));
+  showPage();
+}
+$('prev-page').onclick = () => { page--; showPage(); };
+$('next-page').onclick = () => { page++; showPage(); };
+new ResizeObserver(layout).observe($('timers'));
+const slotCards = new WeakMap();
+const clockObserver = new ResizeObserver(entries => {
+  for (const entry of entries) {
+    const card = slotCards.get(entry.target);
+    if (!card) continue;
+    card.width = entry.contentRect.width;
+    card.height = entry.contentRect.height;
+    card.drawKey = '';
+  }
+});
+
+let activeRefresh;
+function refresh() {
+  if (!activeRefresh) activeRefresh = loadState().finally(() => { activeRefresh = undefined; });
+  return activeRefresh;
+}
+async function loadState() {
   try {
     const start = performance.now();
     state = await api('state');
@@ -194,30 +422,43 @@ async function refresh() {
     $('summary').textContent = `${state.timers.length} participantes · ${state.timers.filter(t => t.state === 'running').length} en carrera`;
     if (state.hotkeyErrors.length) notice(state.hotkeyErrors.join(' · '));
     const available = new Set(state.timers.map(t => t.id));
-    for (const [id, card] of cards) if (!available.has(id)) { card.element.remove(); cards.delete(id); }
+    for (const [id, card] of cards) if (!available.has(id)) { clockObserver.unobserve(card.clock.parentElement); card.element.remove(); cards.delete(id); }
     for (const timer of state.timers) {
       const card = cards.get(timer.id) || createCard(timer.id);
       card.timer = {...timer, at};
-      card.name.textContent = timer.name;
+      if (card.name.textContent !== timer.name) card.name.textContent = timer.name;
+      if (!card.nickRow.classList.contains('aligning')) card.nickRow.dataset.alignment = timer.alignment;
+      card.remove.disabled = state.timers.length === 1;
+      card.remove.setAttribute('aria-label', 'Eliminar a ' + timer.name);
+      card.remove.title = card.remove.disabled ? 'Debe quedar al menos un participante' : 'Eliminar a ' + timer.name;
       card.status.textContent = timer.place ? `Puesto ${timer.place}` : labels[timer.state];
       card.finish.hidden = timer.state !== 'confirm';
-      card.buttons[0].disabled = ['running','finished'].includes(timer.state);
-      card.buttons[1].disabled = timer.state !== 'running';
-      card.buttons[2].disabled = !['running','paused','held'].includes(timer.state);
-      paint(card.clock, timer.look, timer.state === 'finished', true);
+      card.element.classList.toggle('awaiting-finish', !card.finish.hidden);
+      card.controls.start.disabled = ['running','finished'].includes(timer.state);
+      card.controls.pause.disabled = timer.state !== 'running';
+      card.controls.stop.disabled = !['running','paused','held'].includes(timer.state);
+      const appearance = JSON.stringify([timer.look, timer.state === 'finished']);
+      if (appearance !== card.appearance) {
+        paint(card.clock, timer.look, timer.state === 'finished');
+        card.appearance = appearance;
+        card.drawKey = '';
+      }
     }
+    layout();
     const pending = state.timers.filter(t => t.state === 'confirm');
     if (pending.length === 1 && !$('modal').open && !lastPending.has(pending[0].id))
       confirmFinish(pending[0].id);
     lastPending = new Set(pending.map(t => t.id));
   } catch (error) { notice(error.message); }
-  finally { refreshing = false; }
+
 }
 let lastPending = new Set();
 function draw(now) {
   for (const card of cards.values()) {
     const value = format(current(card.timer, now), card.timer.look);
-    if (card.clock.textContent !== value) card.clock.textContent = value;
+    if (card.element.hidden || !card.width || value === card.drawKey) continue;
+    fitClock(card.clock, value, card.timer.look, card.width, card.height);
+    card.drawKey = value;
   }
   requestAnimationFrame(draw);
 }
@@ -228,6 +469,9 @@ if (!sessionStorage.getItem('splashShown')) {
   img.src = '/assets/splash.png';
   sessionStorage.setItem('splashShown', 'yes');
 }
+const logo = $('brand-logo');
+logo.onload = () => { logo.hidden = false; };
+logo.src = '/brand-logo.png';
 refresh();
 setInterval(refresh, 300);
 requestAnimationFrame(draw);
@@ -235,29 +479,31 @@ requestAnimationFrame(draw);
 if (pairing.token) {
   api('update').then(({tag}) => {
     if (!tag) return;
-    const update = button('Actualizar a ' + tag, async () => {
-      if (!confirm('¿Instalar ' + tag + ' y volver a abrir Gengaez Timers?')) return;
+    const update = button('Actualizar', () => ask('Instalar actualización',
+      '¿Instalar ' + tag + ' y volver a abrir Gengaez Timers?', async () => {
       update.disabled = true;
       try {
         const response = await fetch('/api/update', {method:'POST', headers:{'X-Race-Key':key}});
         if (!response.ok) throw new Error(response.status === 409
           ? 'Reinicia la carrera antes de actualizar.' : 'La actualización no se pudo instalar.');
+        $('modal').close();
         notice('Actualización preparada. Se abrirá la nueva versión.');
       } catch (error) {
         notice(error.message);
         update.disabled = false;
       }
-    });
+    }));
+    update.title = 'Actualizar a ' + tag;
     document.querySelector('nav').prepend(update);
   }).catch(() => {});
 }
 if (pairing.token) {
-  const pin = button('Anclar ventana', async () => {
+  const pin = button('Anclar', async () => {
     try {
       const response = await fetch('/api/pin', {method:'POST', headers:{'X-Race-Key':key}});
       if (!response.ok) throw new Error('Activa la ventana del panel y vuelve a pulsar Anclar.');
       const {pinned} = await response.json();
-      pin.textContent = pinned ? 'Desanclar ventana' : 'Anclar ventana';
+      pin.textContent = pinned ? 'Desanclar' : 'Anclar';
     } catch (error) { notice(error.message); }
   });
   document.querySelector('nav').prepend(pin);

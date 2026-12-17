@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Security.Cryptography;
@@ -16,13 +16,15 @@ var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 var race = File.Exists(stateFile)
     ? JsonSerializer.Deserialize<Race>(File.ReadAllText(stateFile), options)!
     : new Race();
+race.UpgradeAppearance();
 var gate = new object();
 var clock = Stopwatch.StartNew();
 var events = new List<RaceEvent>();
 long sequence = 0;
 var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
-const int port = 8765;
-const string local = "http://127.0.0.1:8765";
+var port = int.TryParse(Environment.GetEnvironmentVariable("GENGAEZ_TIMERS_PORT"), out int requestedPort)
+    && requestedPort is > 0 and <= 65535 ? requestedPort : 8765;
+var local = $"http://127.0.0.1:{port}";
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
 builder.WebHost.UseUrls((args.Contains("--lan") ? "http://0.0.0.0:" : "http://127.0.0.1:") + port);
 var app = builder.Build();
@@ -102,6 +104,11 @@ app.Use(async (context, next) =>
     await next(context);
 });
 app.UseStaticFiles();
+app.MapGet("/brand-logo.png", () =>
+{
+    var logo = Path.Combine(data, "logo.png");
+    return File.Exists(logo) ? Results.File(logo, "image/png") : Results.NotFound();
+});
 app.MapPost("/api/pin", (HttpContext ctx) =>
 {
     if (!Authorized(ctx.Request) || !IPAddress.IsLoopback(ctx.Connection.RemoteIpAddress!)) return Results.Unauthorized();
@@ -171,7 +178,7 @@ app.MapGet("/api/t/{id:int}", (int id) =>
 app.MapGet("/api/events", (long? after) =>
 {
     lock (gate)
-        return Results.Json(new { sequence, events = after is null ? [] : events.Where(e => e.Sequence > after).ToArray() });
+        return Results.Json(new { sequence, podium = race.Podium, events = after is null ? [] : events.Where(e => e.Sequence > after).ToArray() });
 });
 app.MapGet("/audio/{name}", (string name) =>
 {
@@ -223,7 +230,8 @@ app.MapPost("/api/settings", (HttpRequest req, Settings settings) =>
                 int id = race.NextId++;
                 race.Timers.Add(new TimerEntry { Id = id, Name = $"Participante {id}" });
             }
-        if (settings.Theme is "claro" or "oscuro" or "bosque" or "oceano") race.Theme = settings.Theme;
+        if (settings.Theme is "claro" or "oscuro" or "bosque" or "oceano" or "crepusculo" or "lavanda" or "terracota" or "arena" or "grafito" or "aurora") race.Theme = settings.Theme;
+        if (settings.Podium is not null) race.Podium = settings.Podium.Clean();
         if (settings.Look is not null)
         {
             race.Look = settings.Look.Clean();
@@ -240,6 +248,7 @@ app.MapPost("/api/settings", (HttpRequest req, Settings settings) =>
         if (timer is not null)
         {
             if (!string.IsNullOrWhiteSpace(settings.Name)) timer.Name = settings.Name.Trim()[..Math.Min(settings.Name.Trim().Length, 80)];
+            if (settings.Alignment is "left" or "center" or "right") timer.Alignment = settings.Alignment;
             if (settings.Inherit) timer.Look = null;
             if (settings.TimerLook is not null) timer.Look = settings.TimerLook.Clean();
             if (timer.State == "ready")
@@ -255,7 +264,7 @@ app.MapPost("/api/settings", (HttpRequest req, Settings settings) =>
 
 object View(TimerEntry timer, long now) => new
 {
-    timer.Id, timer.Name, timer.State, timer.Place, timer.Down,
+    timer.Id, timer.Name, timer.State, timer.Place, timer.Down, timer.Alignment,
     value = timer.Value(now), look = timer.Look ?? race.Look
 };
 static bool ValidAudio(string name) => name == "start" || int.TryParse(name, out var n) && n > 0 && n.ToString() == name;
@@ -277,11 +286,23 @@ finally { hotkeys.Dispose(); }
 record Command(int Id, string Action);
 record RaceEvent(long Sequence, string Kind, string Name, int Place, long Value, Look? Look, string? Sound);
 record Settings(int Id, int? Count, int? Remove, string? Theme, Look? Look, bool ApplyAll,
-    Look? TimerLook, bool Inherit, string? Name, bool? Down, long? Initial, Dictionary<string,string>? Keys);
+    Look? TimerLook, bool Inherit, string? Name, bool? Down, long? Initial, Dictionary<string,string>? Keys,
+    string? Alignment, PodiumDesign? Podium);
 
 class Race
 {
     public List<TimerEntry> Timers { get; set; } = [new() { Id = 1, Name = "Participante 1" }];
+    public int AppearanceVersion { get; set; }
+    public PodiumDesign Podium { get; set; } = new();
+
+    public void UpgradeAppearance()
+    {
+        if (AppearanceVersion != 0) return;
+        var original = new Look { Color = "#65dabc", Finished = "#ffcf66", Decimals = 2 };
+        if (Look == original) Look = new();
+        AppearanceVersion = 1;
+    }
+
     public int NextId { get; set; } = 2;
     public string Theme { get; set; } = "oscuro";
     public Look Look { get; set; } = new();
@@ -293,6 +314,7 @@ class TimerEntry
 {
     public int Id { get; set; }
     public string Name { get; set; } = "";
+    public string Alignment { get; set; } = "left";
     public bool Down { get; set; }
     public long Initial { get; set; }
     public Look? Look { get; set; }
@@ -313,21 +335,25 @@ class TimerEntry
 
 record Look
 {
-    public string Color { get; init; } = "#65dabc";
-    public string Finished { get; init; } = "#ffcf66";
+    public string Color { get; init; } = "#a9eb9e";
+    public string Finished { get; init; } = "#ffd352";
     public string Font { get; init; } = "Consolas";
     public int Size { get; init; } = 60;
     public bool Hours { get; init; } = true;
     public bool Minutes { get; init; } = true;
     public bool Seconds { get; init; } = true;
-    public int Decimals { get; init; } = 2;
+    public int Decimals { get; init; }
     public Look Clean() => this with
     {
-        Color = Hex(Color, "#65dabc"), Finished = Hex(Finished, "#ffcf66"),
-        Font = Font is "Consolas" or "Arial" or "Segoe UI" or "Verdana" or "Georgia" or "Impact" ? Font : "Consolas",
+        Color = Hex(Color, "#a9eb9e"), Finished = Hex(Finished, "#ffd352"),
+        Font = CleanFont(Font),
         Size = Math.Clamp(Size, 12, 320), Decimals = Math.Clamp(Decimals, 0, 3),
         Seconds = Seconds || !Hours && !Minutes && Decimals == 0
     };
+    public static string CleanFont(string font) =>
+        font is "Consolas" or "Arial" or "Segoe UI" or "Verdana" or "Georgia" or "Impact"
+            or "Courier New" or "Trebuchet MS" or "Bahnschrift" or "Palatino Linotype" ? font : "Consolas";
+
     static string Hex(string input, string fallback) =>
         input is { Length: 7 } && input[0] == '#' && input[1..].All(Uri.IsHexDigit) ? input : fallback;
 }

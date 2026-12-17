@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.2.0
+
+- Diez temas, diez tipografías, navegación superior compacta y controles de carrera en una grilla 2 × 2.
+- Tarjetas adaptables, edición y alineación directa del nombre, eliminación visible y confirmaciones dentro del panel.
+- Cronómetros en una sola línea, verde pastel y amarillo de finalización, con los decimales desactivados por defecto.
+- Logo PNG junto al título y editor de anuncios 16:9 con tres diseños, vista previa, animación y posición configurable para cada texto.
+
 ## 0.1.1
 
 - Instalador por usuario en español, accesos directos en Inicio y desinstalación desde Windows.

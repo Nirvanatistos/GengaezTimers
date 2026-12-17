@@ -3,16 +3,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gengaez Timers · Overlay</title>
+<link rel="stylesheet" href="/podium.css">
 <style>
+*{box-sizing:border-box}
 body{margin:0;background:transparent;color:white;font:600 20px 'Segoe UI',sans-serif}
-#timer{display:inline-grid;gap:3px;padding:8px;text-shadow:0 2px 5px #000}output{font-variant-numeric:tabular-nums;line-height:1.06;white-space:nowrap}
-#announcement{max-width:min(85vw,620px);margin:8vh auto;padding:clamp(14px,4vw,36px);border:2px solid #ffd36a;border-radius:24px;background:#172032f5;color:#fff;text-align:center;animation:arrive .45s ease-out;overflow-wrap:anywhere}
-#place{color:#ffd36a;font-size:clamp(20px,5vw,50px)}#name{margin:4px 0;font-size:clamp(24px,7vw,72px)}#result{font-size:clamp(16px,3vw,32px)}
-@keyframes arrive{from{opacity:0;transform:translateY(36px) scale(.9)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){#announcement{animation:none}}
+#timer{display:grid;gap:3px;padding:8px;text-shadow:0 2px 5px #000}
+#nick{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+output{font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}
+#announcement{position:absolute;inset:0;margin:auto;width:min(100vw,177.7778vh);height:min(100vh,56.25vw)}
 [hidden]{display:none!important}
 </style>
 <div id="timer" hidden><span id="nick"></span><output id="clock"></output></div>
-<div id="announcement" hidden><div id="place"></div><div id="name"></div><output id="result"></output></div>
+<div id="announcement" hidden></div>
 <script type="module" src="/overlay.js"></script>
 </html>
