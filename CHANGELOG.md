@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.6
+
+- Las tarjetas muestran las llegadas como 1° lugar, 2° lugar y hasta 8° lugar.
+
 ## 0.2.5
 
 - Las tarjetas del panel muestran el puesto de los primeros ocho participantes cuya llegada se confirma.

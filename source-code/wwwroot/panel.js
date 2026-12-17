@@ -442,7 +442,7 @@ async function loadState() {
       card.remove.setAttribute('aria-label', 'Eliminar a ' + timer.name);
       card.remove.title = card.remove.disabled ? 'Debe quedar al menos un participante' : 'Eliminar a ' + timer.name;
       const ranked = timer.state === 'finished' && timer.place >= 1 && timer.place <= 8;
-      card.status.textContent = ranked ? `Puesto ${timer.place}` : labels[timer.state];
+      card.status.textContent = ranked ? `${timer.place}° lugar` : labels[timer.state];
       card.status.classList.toggle('ranked', ranked);
       card.finish.hidden = timer.state !== 'confirm';
       card.element.classList.toggle('awaiting-finish', !card.finish.hidden);
