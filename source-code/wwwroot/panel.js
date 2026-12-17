@@ -82,7 +82,7 @@ function confirmAction(title, message, work) {
 function createCard(id) {
   const element = document.createElement('article');
   element.className = 'timer-card';
-  element.innerHTML = '<div class="timer-heading"><span class="badge"></span><button class="remove-timer" type="button">×</button></div><div class="nick-row" data-alignment="center"><h3 tabindex="0"></h3></div><div class="clock-slot"><output class="clock"></output></div><div class="card-controls"></div>';
+  element.innerHTML = '<div class="timer-heading"><span class="badge"></span><button class="remove-timer" type="button">×</button></div><div class="nick-row" data-alignment="center"><h3 tabindex="0"></h3></div><div class="clock-slot"><output class="clock"></output></div><div class="card-controls"></div><p class="finish-place" hidden></p>';
   const controls = Object.fromEntries(Object.keys(actions).map(action => [action, control(id, action)]));
   const finish = button('Confirmar llegada', () => confirmFinish(id), true);
   finish.classList.add('confirm-timer');
@@ -90,7 +90,7 @@ function createCard(id) {
     button('Copiar URL OBS', () => copy(overlayUrl('/t/' + id))),
     controls.stop, controls.reset, button('Ajustes', () => timerSettings(id)), finish);
   const card = {element, controls, name:element.querySelector('h3'), status:element.querySelector('.badge'),
-    clock:element.querySelector('output'), finish, remove:element.querySelector('.remove-timer'),
+    clock:element.querySelector('output'), place:element.querySelector('.finish-place'), finish, remove:element.querySelector('.remove-timer'),
     nickRow:element.querySelector('.nick-row'), width:0, height:0};
   card.remove.onclick = () => confirmAction('Eliminar participante',
     '¿Eliminar a ' + card.timer.name + '? Su enlace dejará de mostrar el cronómetro.',
@@ -394,7 +394,7 @@ function layout() {
   const width = grid.clientWidth;
   const height = grid.clientHeight;
   const columns = Math.max(1, Math.min(state.timers.length, Math.floor((width + 8) / 250)));
-  const rows = Math.max(1, Math.floor((height + 8) / 141));
+  const rows = Math.max(1, Math.floor((height + 8) / (matchMedia('(pointer: coarse)').matches ? 180 : 166)));
   pageSize = columns * rows;
   grid.style.setProperty('--columns', columns);
   grid.style.setProperty('--rows', Math.max(1, Math.min(rows, Math.ceil(state.timers.length / columns))));
@@ -442,8 +442,10 @@ async function loadState() {
       card.remove.setAttribute('aria-label', 'Eliminar a ' + timer.name);
       card.remove.title = card.remove.disabled ? 'Debe quedar al menos un participante' : 'Eliminar a ' + timer.name;
       const ranked = timer.state === 'finished' && timer.place >= 1 && timer.place <= 8;
-      card.status.textContent = ranked ? `${timer.place}° lugar` : labels[timer.state];
-      card.status.classList.toggle('ranked', ranked);
+      card.status.textContent = labels[timer.state];
+      card.place.hidden = !ranked;
+      card.place.textContent = ranked ? `${timer.place}° lugar` : '';
+      card.place.dataset.place = ranked ? timer.place : '';
       card.finish.hidden = timer.state !== 'confirm';
       card.element.classList.toggle('awaiting-finish', !card.finish.hidden);
       card.controls.start.disabled = ['running','finished'].includes(timer.state);

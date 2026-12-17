@@ -67,9 +67,6 @@ button:is(.action-start,.action-pause,.action-reset):hover:not(:disabled){filter
 }
 .timer-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}
 .timer-heading .badge{font-size:12px;font-weight:750;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.timer-heading .badge.ranked{
-  color:#ffe9a8;background:#52401f;border:1px solid #8f783b;border-radius:6px;padding:1px 6px
-}
 .remove-timer{background:#693b45;color:#ffe6ea;border-color:#a0606b;padding:0 7px;min-height:22px;font-size:15px;line-height:1}
 .nick-row{display:flex;align-items:center;min-width:0;min-height:20px}
 .nick-row[data-alignment=center]{justify-content:center}
@@ -88,6 +85,13 @@ button:is(.action-start,.action-pause,.action-reset):hover:not(:disabled){filter
 }
 .card-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
 .card-controls button{min-width:0;min-height:23px;padding:2px 2px;font-size:clamp(10px,1vw,13px);line-height:1.1}
+.finish-place{
+  justify-self:center;text-align:center;font-size:15px;font-weight:800;line-height:18px;
+  color:#d7dde7;background:#111820;border-radius:5px;padding:1px 9px
+}
+.finish-place[data-place="1"]{color:#ffe13d}
+.finish-place[data-place="2"]{color:#f0f6ff}
+.finish-place[data-place="3"]{color:#ffac72}
 .card-controls button:nth-child(3){font-size:11px}
 .awaiting-finish .card-controls :is(.action-stop,.action-reset){display:none}
 .awaiting-finish .card-controls button:nth-child(6){grid-area:2 / 3}

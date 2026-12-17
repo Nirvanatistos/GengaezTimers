@@ -107,7 +107,14 @@ app.Use(async (context, next) =>
     }
     await next(context);
 });
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = context =>
+    {
+        if (Path.GetExtension(context.File.Name) is ".html" or ".js" or ".css")
+            context.Context.Response.Headers.CacheControl = "no-cache";
+    }
+});
 string BrandLogo()
 {
     var selectedLogo = Path.Combine(data, "logo.png");
@@ -319,7 +326,7 @@ try
     UpdateHotkeys();
     Console.WriteLine($"Gengaez Timers: {local} | Ctrl+C para cerrar");
     if (!args.Contains("--no-browser"))
-        Process.Start(new ProcessStartInfo(local) { UseShellExecute = true });
+        Process.Start(new ProcessStartInfo($"{local}/panel.html?v={typeof(Race).Assembly.GetName().Version}") { UseShellExecute = true });
     app.WaitForShutdown();
 }
 finally { hotkeys.Dispose(); }

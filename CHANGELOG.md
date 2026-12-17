@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.2.7
+
+- El lugar aparece centrado y en negrita debajo de los controles, con amarillo, plata, cobre y gris brillante.
+- El navegador comprueba los archivos del panel al volver a abrirlo para evitar mostrar una interfaz anterior.
+
 ## 0.2.6
 
 - Las tarjetas muestran las llegadas como 1° lugar, 2° lugar y hasta 8° lugar.
