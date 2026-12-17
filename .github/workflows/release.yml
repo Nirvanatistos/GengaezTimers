@@ -1,0 +1,32 @@
+name: Publicar Windows x64
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Instalar Inno Setup
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { choco install innosetup --yes --no-progress }
+          if (!(Test-Path $compiler)) { throw 'No se encontró Inno Setup.' }
+      - name: Empaquetar
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_NAME -notmatch '^v\d+\.\d+\.\d+$') { throw "Etiqueta esperada: vX.Y.Z" }
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          ./source-code/build-installer.ps1 -Version $version -Repository $env:GITHUB_REPOSITORY
+          Compress-Archive -Path source-code/bin/installer-package/* -DestinationPath dist/GengaezTimers-win-x64.zip
+      - name: Publicar GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME dist/GengaezTimers-Setup.exe dist/GengaezTimers-win-x64.zip --verify-tag --generate-notes
