@@ -1,6 +1,6 @@
 ﻿param(
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$Version = '0.2.4',
+    [string]$Version = '0.2.5',
     [string]$Repository
 )
 

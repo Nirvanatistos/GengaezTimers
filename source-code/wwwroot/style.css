@@ -67,6 +67,9 @@ button:is(.action-start,.action-pause,.action-reset):hover:not(:disabled){filter
 }
 .timer-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}
 .timer-heading .badge{font-size:12px;font-weight:750;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.timer-heading .badge.ranked{
+  color:#ffe9a8;background:#52401f;border:1px solid #8f783b;border-radius:6px;padding:1px 6px
+}
 .remove-timer{background:#693b45;color:#ffe6ea;border-color:#a0606b;padding:0 7px;min-height:22px;font-size:15px;line-height:1}
 .nick-row{display:flex;align-items:center;min-width:0;min-height:20px}
 .nick-row[data-alignment=center]{justify-content:center}
