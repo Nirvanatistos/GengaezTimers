@@ -443,6 +443,7 @@ async function loadState() {
       card.remove.title = card.remove.disabled ? 'Debe quedar al menos un participante' : 'Eliminar a ' + timer.name;
       const ranked = timer.state === 'finished' && timer.place >= 1 && timer.place <= 8;
       card.status.textContent = labels[timer.state];
+      card.status.classList.toggle('running', timer.state === 'running');
       card.place.hidden = !ranked;
       card.place.textContent = ranked ? `${timer.place}° lugar` : '';
       card.place.dataset.place = ranked ? timer.place : '';

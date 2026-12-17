@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.2.8
+
+- El indicador «En carrera» se centra en la parte superior de cada tarjeta activa.
+
 ## 0.2.7
 
 - El lugar aparece centrado y en negrita debajo de los controles, con amarillo, plata, cobre y gris brillante.
