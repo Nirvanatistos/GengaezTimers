@@ -359,33 +359,34 @@ function addLiveStudioControls() {
   let address;
   const link = group.querySelector('input');
   const render = () => {
-    enable.disabled = Boolean(address);
     stop.disabled = !address;
-    copyLink.disabled = !address || !select.value;
+    copyLink.disabled = !select.value;
     link.hidden = !address || !select.value;
     link.value = address ? address + select.value : '';
   };
   select.onchange = render;
   async function change(method) {
-    enable.disabled = stop.disabled = true;
+    copyLink.disabled = stop.disabled = select.disabled = true;
     status.textContent = method === 'POST' ? 'Creando enlace HTTPS…' : '';
     try {
       const response = await fetch('/api/live-studio', {method, cache:'no-store', headers:{'X-Race-Key':key}});
       if (!response.ok) throw new Error(response.status === 503 ? await response.text() : 'No se pudo cambiar el estado del enlace.');
       address = method === 'DELETE' ? null : (await response.json()).address;
       status.textContent = '';
-    } catch (error) { status.textContent = error.message; }
-    finally { render(); }
+      return true;
+    } catch (error) { status.textContent = error.message; return false; }
+    finally { select.disabled = false; render(); }
   }
-  const enable = button('Activar enlace HTTPS', () => change('POST'));
   const stop = button('Cerrar enlace', () => change('DELETE'));
   const copyLink = button('Copiar enlace HTTPS', async () => {
+    if (!address && !await change('POST')) return;
     try { await navigator.clipboard.writeText(link.value); status.textContent = 'Enlace copiado.'; }
     catch { link.focus(); link.select(); }
   });
-  group.querySelector('.actions').append(enable, copyLink, stop);
+  group.querySelector('.actions').append(copyLink, stop);
   render();
-  api('live-studio').then(result => { address = result.address; render(); }).catch(() => {});
+  copyLink.disabled = true;
+  api('live-studio').then(result => { address = result.address; }).catch(() => {}).finally(render);
 }
 const resultFormat = {hours:true, minutes:true, seconds:true, decimals:3};
 function eventTabs(mode) {

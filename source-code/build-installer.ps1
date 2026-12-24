@@ -1,6 +1,6 @@
 ﻿param(
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$Version = '0.3.2',
+    [string]$Version = '0.3.3',
     [string]$Repository
 )
 
@@ -27,6 +27,24 @@ Copy-Item -LiteralPath (Join-Path $root 'README.md'),(Join-Path $root 'CHANGELOG
 $guide = Join-Path $package 'source-code'
 New-Item -ItemType Directory -Path $guide -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $source 'docs') -Destination $guide -Recurse -Force
+
+# Ship the same verified helper in both Setup and the update ZIP.
+$cloudflaredVersion = '2026.12.2'
+$cloudflaredHash = '6957105ACAF646BD45A85F651057BDE93738A7124DC41D6324F8ABFE530A7264'
+$vendor = Join-Path $source "bin/vendor/cloudflared-$cloudflaredVersion"
+New-Item -ItemType Directory -Path $vendor -Force | Out-Null
+$helper = Join-Path $vendor 'cloudflared.exe'
+if (!(Test-Path -LiteralPath $helper) -or (Get-FileHash -LiteralPath $helper).Hash -ne $cloudflaredHash) {
+    Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/cloudflare/cloudflared/releases/download/$cloudflaredVersion/cloudflared-windows-amd64.exe" -OutFile $helper
+}
+if ((Get-FileHash -LiteralPath $helper).Hash -ne $cloudflaredHash) {
+    throw 'El componente HTTPS no coincide con su SHA-256 publicado.'
+}
+$toolsPath = Join-Path $package 'tools/cloudflared'
+New-Item -ItemType Directory -Path $toolsPath -Force | Out-Null
+Copy-Item -LiteralPath $helper -Destination $toolsPath -Force
+Copy-Item -LiteralPath (Join-Path $source 'licenses/cloudflared-LICENSE.txt') -Destination (Join-Path $toolsPath 'LICENSE.txt') -Force
+Copy-Item -LiteralPath (Join-Path $source 'licenses/cloudflared-NOTICE.txt') -Destination (Join-Path $toolsPath 'NOTICE.txt') -Force
 
 & $compiler /Q "/DAppVersion=$Version" (Join-Path $source 'GengaezTimers.iss')
 if ($LASTEXITCODE) { throw 'Inno Setup no pudo generar el instalador.' }

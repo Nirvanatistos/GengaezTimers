@@ -1,0 +1,4 @@
+cloudflared 2026.12.2
+Unmodified Windows x64 binary from Cloudflare.
+https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2
+Source: https://github.com/cloudflare/cloudflared/tree/2026.12.2

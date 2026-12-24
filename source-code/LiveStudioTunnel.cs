@@ -16,13 +16,11 @@ sealed class LiveStudioTunnel : IDisposable
         {
             if (Address is string existing) return existing;
             StopProcess();
-            var start = new ProcessStartInfo("cloudflared")
+            var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "tools", "cloudflared", "cloudflared.exe"))
             {
                 UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardError = true, RedirectStandardOutput = true
             };
-            var installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WinGet", "Links", "cloudflared.exe");
-            if (File.Exists(installed)) start.FileName = installed;
             foreach (var arg in new[] { "tunnel", "--no-autoupdate", "--url", $"http://127.0.0.1:{port}" })
                 start.ArgumentList.Add(arg);
             var ready = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -57,7 +55,7 @@ sealed class LiveStudioTunnel : IDisposable
             {
                 tunnel.Dispose();
                 process = null;
-                throw new InvalidOperationException("Instala cloudflared y vuelve a abrir Gengaez Timers para activar Live Studio.");
+                throw new InvalidOperationException("No se pudo iniciar el componente HTTPS incluido. Vuelve a instalar Gengaez Timers.");
             }
             catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
             {

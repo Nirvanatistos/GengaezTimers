@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.3.3
+
+- El instalador y el ZIP de actualización incluyen el componente HTTPS. Al copiar el enlace de TikTok LIVE Studio, el túnel se inicia si hace falta.
+
 ## 0.3.2
 
 - Enlaces HTTPS temporales de solo lectura para cronómetros en TikTok LIVE Studio.

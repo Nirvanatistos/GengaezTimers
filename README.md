@@ -41,7 +41,7 @@ Las tarjetas ajustan su tamaño al espacio disponible. Si ya no caben con contro
 
 ### Enlace HTTPS para TikTok LIVE Studio
 
-Instala [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) y vuelve a abrir Gengaez Timers. En Windows también puedes instalarlo con `winget install --id Cloudflare.cloudflared --exact`. En **Transmisión → TikTok LIVE Studio**, pulsa **Activar enlace HTTPS**, elige un participante y pega **Copiar enlace HTTPS** en la fuente **Añadir enlace**. El dominio temporal cambia al volver a activar el túnel. Quien tenga ese enlace puede ver los nombres y cronómetros mientras el túnel está activo. Pulsa **Cerrar enlace** para terminar el acceso.
+En **Transmisión → TikTok LIVE Studio**, elige un participante y pulsa **Copiar enlace HTTPS**. Gengaez Timers abre el túnel con el componente incluido y copia la URL para pegar en **Añadir enlace**. El dominio temporal cambia cuando se abre un túnel nuevo. Quien tenga el enlace puede ver los nombres y cronómetros mientras esté activo. Pulsa **Cerrar enlace** para terminar el acceso.
 
 El programa consulta las versiones de GitHub al abrirse y periódicamente. Si encuentra una nueva, la descarga, verifica e instala por sí solo cuando los cronómetros están en **Listo** y el enlace HTTPS está cerrado.
 
