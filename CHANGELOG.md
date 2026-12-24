@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.3.4
+
+- El túnel HTTPS se abre al iniciar el programa. Copiar URL OBS espera el enlace público y lo copia para el participante seleccionado.
+
 ## 0.3.3
 
 - El instalador y el ZIP de actualización incluyen el componente HTTPS. Al copiar el enlace de TikTok LIVE Studio, el túnel se inicia si hace falta.

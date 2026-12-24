@@ -41,7 +41,7 @@ Las tarjetas ajustan su tamaño al espacio disponible. Si ya no caben con contro
 
 ### Enlace HTTPS para TikTok LIVE Studio
 
-En **Transmisión → TikTok LIVE Studio**, elige un participante y pulsa **Copiar enlace HTTPS**. Gengaez Timers abre el túnel con el componente incluido y copia la URL para pegar en **Añadir enlace**. El dominio temporal cambia cuando se abre un túnel nuevo. Quien tenga el enlace puede ver los nombres y cronómetros mientras esté activo. Pulsa **Cerrar enlace** para terminar el acceso.
+Al abrir Gengaez Timers, el programa comprueba el enlace HTTPS antes de mostrar el panel. Si Cloudflare no responde, puedes reintentar desde la tarjeta. En cada tarjeta, pulsa **Copiar URL OBS** y pega ese enlace en OBS o en **Añadir enlace** de LIVE Studio. El dominio temporal cambia cuando se abre un túnel nuevo. Quien tenga el enlace puede ver los nombres y cronómetros mientras esté activo. Pulsa **Cerrar enlace** para terminar el acceso.
 
 El programa consulta las versiones de GitHub al abrirse y periódicamente. Si encuentra una nueva, la descarga, verifica e instala por sí solo cuando los cronómetros están en **Listo** y el enlace HTTPS está cerrado.
 

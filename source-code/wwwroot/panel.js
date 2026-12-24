@@ -99,7 +99,7 @@ function createCard(id) {
   undo.classList.add('undo-finish');
   undo.hidden = true;
   element.querySelector('.card-controls').append(controls.start, controls.pause,
-    button('Copiar URL OBS', () => copy(overlayUrl('/t/' + id))),
+    button('Copiar URL OBS', event => copyTimerUrl(id, event.currentTarget)),
     controls.stop, controls.reset, button('Ajustes', () => timerSettings(id)), finish, undo);
   const card = {element, controls, name:element.querySelector('h3'), status:element.querySelector('.badge'),
     clock:element.querySelector('output'), place:element.querySelector('.finish-place'), finish, undo, remove:element.querySelector('.remove-timer'),
@@ -207,6 +207,22 @@ function confirmFinish(id) {
   );
 }
 function overlayUrl(path) { return (pairing.token ? local : location.origin) + path; }
+async function copyTimerUrl(id, control) {
+  control.disabled = true;
+  notice('Conectando a Cloudflare…');
+  try {
+    const current = await api('live-studio');
+    let address = current.address;
+    if (!address && pairing.token) {
+      const response = await fetch('/api/live-studio', {method:'POST', cache:'no-store', headers:{'X-Race-Key':key}});
+      if (!response.ok) throw new Error(response.status === 503 ? await response.text() : 'No se pudo abrir el enlace HTTPS.');
+      ({address} = await response.json());
+    }
+    if (!address) throw new Error('Espera a que se abra el enlace HTTPS en el PC de la carrera.');
+    await copy(new URL('/t/' + id, address).href);
+  } catch (error) { notice(error.message); }
+  finally { control.disabled = false; }
+}
 async function copy(url) {
   try { await navigator.clipboard.writeText(url); notice('Enlace copiado.'); }
   catch {

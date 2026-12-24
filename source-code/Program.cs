@@ -28,7 +28,7 @@ var port = int.TryParse(Environment.GetEnvironmentVariable("GENGAEZ_TIMERS_PORT"
     && requestedPort is > 0 and <= 65535 ? requestedPort : 8765;
 int overlayPort = 0;
 using var liveStudio = new LiveStudioTunnel();
-bool publishingOverlay = false;
+int overlayRequests = 0;
 bool restartPending = false;
 var local = $"http://127.0.0.1:{port}";
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
@@ -222,18 +222,24 @@ bool LocalControl(HttpContext context) =>
     Authorized(context.Request) && IPAddress.IsLoopback(context.Connection.RemoteIpAddress!);
 
 app.MapGet("/api/live-studio", (HttpContext context) =>
-    LocalControl(context) ? Results.Json(new { address = liveStudio.Address }) : Results.Unauthorized());
+    Authorized(context.Request) ? Results.Json(new { address = liveStudio.Address }) : Results.Unauthorized());
+
+async Task<string> StartOverlay(CancellationToken cancellation)
+{
+    lock (gate)
+    {
+        if (restartPending) throw new InvalidOperationException("Gengaez Timers se está actualizando. Vuelve a abrir el panel.");
+        overlayRequests++;
+    }
+    try { return await liveStudio.Start(overlayPort, cancellation); }
+    finally { lock (gate) overlayRequests--; }
+}
+
 app.MapPost("/api/live-studio", async (HttpContext context) =>
 {
     if (!LocalControl(context)) return Results.Unauthorized();
-    lock (gate)
-    {
-        if (restartPending || publishingOverlay) return Results.Conflict();
-        publishingOverlay = true;
-    }
-    try { return Results.Json(new { address = await liveStudio.Start(overlayPort, context.RequestAborted) }); }
+    try { return Results.Json(new { address = await StartOverlay(context.RequestAborted) }); }
     catch (InvalidOperationException error) { return Results.Text(error.Message, statusCode: 503); }
-    finally { lock (gate) publishingOverlay = false; }
 });
 app.MapDelete("/api/live-studio", async (HttpContext context) =>
 {
@@ -242,18 +248,19 @@ app.MapDelete("/api/live-studio", async (HttpContext context) =>
     return Results.Ok();
 });
 
-bool CanUpdate() => !app.Lifetime.ApplicationStopping.IsCancellationRequested && !restartPending && !publishingOverlay && liveStudio.Address is null
+bool CanUpdate() => !app.Lifetime.ApplicationStopping.IsCancellationRequested && !restartPending && overlayRequests == 0 && liveStudio.Address is null
     && race.Timers.All(timer => timer.State == "ready");
 
 async Task ApplyUpdates(CancellationToken stopping)
 {
+    bool first = true;
     while (!stopping.IsCancellationRequested)
     {
         try
         {
             bool available;
             lock (gate) available = CanUpdate();
-            if (available && await updates.Check(stopping) is { } release)
+            if (!args.Contains("--no-auto-update") && available && await updates.Check(stopping) is { } release)
             {
                 var launched = await updates.Install(args, release, launch =>
                 {
@@ -274,6 +281,24 @@ async Task ApplyUpdates(CancellationToken stopping)
         }
         catch (OperationCanceledException) when (stopping.IsCancellationRequested) { return; }
         catch (Exception error) { Console.Error.WriteLine($"Actualización: {error.Message}"); }
+        if (first)
+        {
+            first = false;
+            Console.WriteLine("Conectando a Cloudflare…");
+            try
+            {
+                await StartOverlay(stopping);
+                Console.WriteLine("Enlace HTTPS listo. Abriendo el panel…");
+            }
+            catch (OperationCanceledException) when (stopping.IsCancellationRequested) { return; }
+            catch (Exception error) { Console.Error.WriteLine($"Enlace HTTPS: {error.Message}"); }
+            if (!stopping.IsCancellationRequested && !args.Contains("--no-browser"))
+                try
+                {
+                    Process.Start(new ProcessStartInfo($"{local}/panel.html?v={typeof(Race).Assembly.GetName().Version}") { UseShellExecute = true });
+                }
+                catch (Exception error) { Console.Error.WriteLine($"Panel: {error.Message}"); }
+        }
         try { await Task.Delay(TimeSpan.FromMinutes(5), stopping); }
         catch (OperationCanceledException) when (stopping.IsCancellationRequested) { return; }
     }
@@ -509,10 +534,7 @@ try
     if (activate is not null) updates.Activate(activate);
     UpdateHotkeys();
     Console.WriteLine($"Gengaez Timers: {local} | Ctrl+C para cerrar");
-    if (!args.Contains("--no-browser"))
-        Process.Start(new ProcessStartInfo($"{local}/panel.html?v={typeof(Race).Assembly.GetName().Version}") { UseShellExecute = true });
-    if (!args.Contains("--no-auto-update"))
-        _ = ApplyUpdates(app.Lifetime.ApplicationStopping);
+    _ = ApplyUpdates(app.Lifetime.ApplicationStopping);
     app.WaitForShutdown();
 }
 finally { hotkeys.Dispose(); }

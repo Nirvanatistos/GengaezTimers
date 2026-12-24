@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 
 sealed class LiveStudioTunnel : IDisposable
 {
+    static readonly HttpClient ProbeClient = new() { Timeout = TimeSpan.FromSeconds(3) };
     readonly SemaphoreSlim gate = new(1);
     Process? process;
     string? address;
@@ -47,6 +48,7 @@ sealed class LiveStudioTunnel : IDisposable
                 tunnel.BeginOutputReadLine();
                 tunnel.BeginErrorReadLine();
                 var generated = await ready.Task.WaitAsync(timeout.Token);
+                await WaitUntilReachable(generated, timeout.Token);
                 Volatile.Write(ref address, generated);
                 if (tunnel.HasExited) throw new InvalidOperationException(exited);
                 return generated;
@@ -60,7 +62,7 @@ sealed class LiveStudioTunnel : IDisposable
             catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
             {
                 StopProcess();
-                throw new InvalidOperationException("Cloudflare no entregó un enlace HTTPS a tiempo.");
+                throw new InvalidOperationException("El enlace HTTPS de Cloudflare no respondió a tiempo. Vuelve a pulsar Copiar URL OBS.");
             }
             catch
             {
@@ -69,6 +71,22 @@ sealed class LiveStudioTunnel : IDisposable
             }
         }
         finally { gate.Release(); }
+    }
+
+    static async Task WaitUntilReachable(string origin, CancellationToken cancellation)
+    {
+        while (true)
+        {
+            try
+            {
+                using var response = await ProbeClient.GetAsync(origin + "/t/0", HttpCompletionOption.ResponseHeadersRead, cancellation);
+                if (response.IsSuccessStatusCode && response.Content.Headers.ContentType?.MediaType == "text/html")
+                    return;
+            }
+            catch (HttpRequestException) { }
+            catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { }
+            await Task.Delay(TimeSpan.FromSeconds(1), cancellation);
+        }
     }
 
     public async Task Stop()
