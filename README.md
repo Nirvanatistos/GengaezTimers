@@ -12,6 +12,8 @@ Cronómetros de carrera para Gengaez Productions. La aplicación mantiene el tie
 
 Para controlar desde otro dispositivo, cierra el servidor y abre **Gengaez Timers - Red local** desde Inicio. Conecta ambos dispositivos a la misma red y copia el enlace de control desde **Transmisión**. Si Windows pregunta, habilita el acceso en redes privadas. Trata ese enlace como una contraseña. Se genera uno nuevo al reiniciar el servidor.
 
+Desde **Ayuda** en el panel puedes abrir la guía visual con capturas numeradas de los controles. [Ver un ejemplo de las marcas](source-code/wwwroot/assets/guia/confirmar.webp).
+
 ## Preparar una carrera
 
 1. En **Configuración**, elige la cantidad de participantes y uno de los diez temas. Añade personas con **Añadir** y retíralas con la **×** de su tarjeta. El panel pide confirmación.

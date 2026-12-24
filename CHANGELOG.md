@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.3.5
+
+- Ayuda incluye capturas numeradas que muestran dónde hacer clic para preparar, controlar y transmitir una carrera.
+
 ## 0.3.4
 
 - El túnel HTTPS se abre al iniciar el programa. Copiar URL OBS espera el enlace público y lo copia para el participante seleccionado.

@@ -1,18 +1,114 @@
 <!doctype html>
 <html lang="es">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ayuda · Gengaez Timers</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/guia.css">
+</head>
+<body>
 <header><h1>Ayuda de Gengaez Timers</h1><nav><a href="/panel.html">Volver al panel</a></nav></header>
-<main class="grid">
-<article><h2>Preparar</h2><ol><li>Define la cantidad de participantes en Configuración.</li><li>Haz doble clic en el nombre para editarlo. Arrástralo para alinearlo o abre Ajustes para elegir el sentido.</li><li>Usa Iniciar todos cuando comience la carrera.</li></ol></article>
-<article><h2>Confirmar una llegada</h2><ol><li>Pulsa Detener en la tarjeta del participante.</li><li>Confirma el puesto o deja el tiempo congelado.</li><li>Cuando todos hayan acabado, usa Reiniciar todos para la siguiente carrera.</li></ol></article>
-<article><h2>Enviar a OBS</h2><ol><li>Agrega una fuente Navegador por participante y pega su URL.</li><li>Agrega otra fuente con el enlace de anuncios de Transmisión.</li><li>Deja activa la fuente de anuncios para recibir los puestos y sonidos.</li></ol></article>
-<article><h2>Controlar desde otro dispositivo</h2><ol><li>Abre el lanzador de red local en el PC.</li><li>Conecta el otro dispositivo a la misma red.</li><li>Envía el enlace de control de Transmisión al otro dispositivo.</li></ol></article>
-<article><h2>Diseñar el anuncio</h2><ol><li>Abre Transmisión y pulsa Diseñar anuncio.</li><li>Elige un tema y arrastra el puesto, el nombre o el tiempo en la vista previa.</li><li>Pulsa Reproducir para probar la entrada y Guardar para aplicarla en OBS.</li></ol></article>
-<article><h2>Agregar tu logo</h2><p>Guarda <strong>logo.png</strong> en <strong>%LOCALAPPDATA%\GengaezTimers</strong> y recarga el panel. Se ajusta al espacio a la izquierda del título.</p></article>
-<article><h2>Corregir una llegada</h2><p>En la tarjeta del participante finalizado, elige Deshacer llegada para reanudar su cron&oacute;metro y corregir los lugares. En Ajustes, usa Marcar abandono o Marcar ausencia para cerrar la participaci&oacute;n sin asignarle lugar.</p></article>
-<article><h2>Eventos y resultados</h2><p>En Eventos puedes guardar y cargar plantillas. La secci&oacute;n Resultados guarda autom&aacute;ticamente las carreras cerradas y permite exportar un CSV.</p></article>
+<main class="help">
+  <nav class="help-index" aria-label="Temas de ayuda">
+    <a href="#preparar">Preparar</a>
+    <a href="#llegadas">Llegadas</a>
+    <a href="#transmitir">OBS y LIVE Studio</a>
+    <a href="#dispositivos">Control móvil</a>
+    <a href="#anuncio">Anuncios</a>
+    <a href="#eventos">Eventos</a>
+    <a href="#logo">Logo</a>
+  </nav>
+
+  <article id="preparar">
+    <h2>Preparar la carrera</h2>
+    <ol>
+      <li>Abre <strong>Configuración</strong>.</li>
+      <li>Indica la cantidad de participantes y pulsa <strong>Guardar</strong> al pie de la ventana.</li>
+      <li>Haz doble clic en cada nombre para editarlo. Arrástralo para alinear el texto o abre <strong>Ajustes</strong> para cambiar el sentido del cronómetro.</li>
+      <li>Pulsa <strong>Iniciar todos</strong> cuando comience la carrera.</li>
+    </ol>
+    <div class="help-images">
+      <a href="/assets/guia/preparar.webp" target="_blank" rel="noopener"><img src="/assets/guia/preparar.webp" alt="Marcas 1, 3 y 4 sobre Configuración, el nombre y el botón Iniciar todos"></a>
+      <a href="/assets/guia/configuracion.webp" target="_blank" rel="noopener"><img src="/assets/guia/configuracion.webp" alt="Marca 2 sobre el campo Cantidad mínima de participantes"></a>
+    </div>
+  </article>
+
+  <article id="llegadas">
+    <h2>Confirmar una llegada</h2>
+    <ol>
+      <li>Pulsa <strong>Detener</strong> en la tarjeta del participante.</li>
+      <li>Elige <strong>Confirmar puesto</strong> para registrar la llegada. <strong>Dejar detenido</strong> congela el tiempo para que puedas seguir revisándolo.</li>
+    </ol>
+    <div class="help-images">
+      <a href="/assets/guia/detener.webp" target="_blank" rel="noopener"><img loading="lazy" src="/assets/guia/detener.webp" alt="Marca 1 sobre Detener en la tarjeta activa"></a>
+      <a href="/assets/guia/confirmar.webp" target="_blank" rel="noopener"><img loading="lazy" src="/assets/guia/confirmar.webp" alt="Marca 2 sobre Confirmar puesto en el aviso de llegada"></a>
+    </div>
+    <h3>Corregir una llegada o marcar una ausencia</h3>
+    <ol>
+      <li>Pulsa <strong>Deshacer llegada</strong> en la tarjeta finalizada y confirma para reanudar el cronómetro.</li>
+      <li>En <strong>Ajustes</strong> puedes marcar <strong>Ausencia</strong> antes de arrancar o <strong>Abandono</strong> después del inicio.</li>
+    </ol>
+    <a class="help-single" href="/assets/guia/deshacer.webp" target="_blank" rel="noopener"><img loading="lazy" src="/assets/guia/deshacer.webp" alt="Marcas 1 y 2 sobre Deshacer llegada y Ajustes"></a>
+    <p>Cuando todos tengan un estado final, puedes usar <strong>Reiniciar todos</strong> para preparar la siguiente carrera.</p>
+  </article>
+
+  <article id="transmitir">
+    <h2>Mostrar cronómetros en OBS y TikTok LIVE Studio</h2>
+    <ol>
+      <li>En la tarjeta del participante, pulsa <strong>Copiar URL OBS</strong> y espera a que se copie el enlace HTTPS.</li>
+      <li>En OBS, crea una fuente <strong>Navegador</strong> y pega el enlace. En TikTok LIVE Studio, pégalo en <strong>Añadir enlace</strong>. Repite por participante.</li>
+      <li>Para mostrar los anuncios de llegada en OBS, abre <strong>Transmisión</strong>.</li>
+      <li>Pulsa <strong>Copiar URL de anuncios</strong> y pégala en otra fuente Navegador de OBS. Mantén activa esa fuente durante la carrera.</li>
+    </ol>
+    <div class="help-images">
+      <a href="/assets/guia/enlaces.webp" target="_blank" rel="noopener"><img loading="lazy" src="/assets/guia/enlaces.webp" alt="Marcas 1 y 3 sobre Copiar URL OBS y Transmisión"></a>
+      <a href="/assets/guia/transmision.webp" target="_blank" rel="noopener"><img loading="lazy" src="/assets/guia/transmision.webp" alt="Menú Transmisión. La marca 4 indica Copiar URL de anuncios, la 1 indica Diseñar anuncio y la 2 indica Copiar control móvil"></a>
+    </div>
+    <p>El enlace HTTPS funciona mientras el túnel siga abierto. Si reinicias el programa, vuelve a copiar los enlaces de los participantes.</p>
+  </article>
+
+  <article id="dispositivos">
+    <h2>Controlar desde otro dispositivo</h2>
+    <ol>
+      <li>Cierra Gengaez Timers y abre <strong>Gengaez Timers - Red local</strong> desde Inicio. Conecta ambos dispositivos a la misma red.</li>
+      <li>En <strong>Transmisión</strong>, pulsa <strong>Copiar control móvil</strong> y abre ese enlace en el otro dispositivo.</li>
+    </ol>
+    <a href="#transmitir">Ver la marca 2 en la captura de Transmisión</a>
+  </article>
+
+  <article id="anuncio">
+    <h2>Diseñar el anuncio de llegada</h2>
+    <ol>
+      <li>Abre <strong>Transmisión → Diseñar anuncio</strong>.</li>
+      <li>Elige un tema y arrastra el puesto, el nombre o el tiempo para colocarlos en la vista previa.</li>
+      <li>Pulsa <strong>Reproducir</strong> para probar la animación y <strong>Guardar</strong> para aplicarla.</li>
+    </ol>
+    <a class="help-single" href="/assets/guia/editar-anuncio.webp" target="_blank" rel="noopener"><img loading="lazy" src="/assets/guia/editar-anuncio.webp" alt="Marca 2 sobre el nombre en la vista previa y marca 3 sobre Reproducir"></a>
+  </article>
+
+  <article id="eventos">
+    <h2>Plantillas y resultados</h2>
+    <ol>
+      <li>En <strong>Eventos → Plantillas</strong>, escribe un nombre y pulsa <strong>Guardar plantilla</strong> para reutilizar la lista y su configuración.</li>
+      <li>Abre <strong>Resultados</strong> para localizar la carrera. Se guarda cuando todos tienen un estado final.</li>
+      <li>Pulsa <strong>Ver resultados</strong> para consultar los tiempos y lugares.</li>
+      <li>Usa <strong>Exportar CSV</strong> para guardar una copia.</li>
+    </ol>
+    <div class="help-images">
+      <a href="/assets/guia/plantillas.webp" target="_blank" rel="noopener"><img loading="lazy" src="/assets/guia/plantillas.webp" alt="Marcas 1 y 2 sobre Guardar plantilla y la pestaña Resultados"></a>
+      <a href="/assets/guia/resultados.webp" target="_blank" rel="noopener"><img loading="lazy" src="/assets/guia/resultados.webp" alt="Marcas 3 y 4 sobre Ver resultados y Exportar CSV"></a>
+    </div>
+  </article>
+
+  <article id="logo">
+    <h2>Agregar tu logo</h2>
+    <ol>
+      <li>Guarda tu imagen con el nombre <strong>logo.png</strong> en <code>%LOCALAPPDATA%&#92;GengaezTimers</code>.</li>
+      <li>Recarga el panel. El logo aparecerá a la izquierda del título.</li>
+    </ol>
+    <a class="help-single" href="/assets/guia/logo.webp" target="_blank" rel="noopener"><img loading="lazy" src="/assets/guia/logo.webp" alt="Marca 2 sobre el logo en el encabezado"></a>
+  </article>
 </main>
+</body>
 </html>
