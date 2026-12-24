@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.3.2
+
+- Enlaces HTTPS temporales de solo lectura para cronómetros en TikTok LIVE Studio.
+- El actualizador existente comprueba e instala versiones de GitHub automáticamente cuando el panel está listo y el enlace HTTPS está cerrado.
+
 ## 0.3.1
 
 - El botón Deshacer llegada aparece directamente en las tarjetas de los participantes finalizados.

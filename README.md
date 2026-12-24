@@ -36,8 +36,14 @@ Las tarjetas ajustan su tamaño al espacio disponible. Si ya no caben con contro
 - En OBS, crea una fuente **Navegador** por participante y pega **Copiar URL OBS**. Ajusta el tamaño de la fuente y colócala donde quieras. Prueba 800 × 220 como punto de partida.
 - Crea una fuente Navegador adicional con el enlace de **Anuncios** para mostrar puestos en orden de confirmación. Puedes empezar con 1280 × 720. Mantén activa esta fuente durante la carrera y evita que se recargue al cambiar de escena. Los anuncios se reproducen uno por uno y aparecen solo en esa fuente.
 - En **Transmisión**, sube un MP3, WAV u otro formato compatible con el navegador para el inicio o para un número de puesto. La fuente de anuncios reproduce ese sonido hasta 4,5 segundos. Si OBS controla el audio de la fuente, revisa su canal en el mezclador.
-- En TikTok LIVE Studio, donde la instalación disponga de una fuente de enlace web, usa esos mismos enlaces. Si OBS se ejecuta en otro equipo, abre la modalidad de red local y sustituye 127.0.0.1 por la dirección del PC que lleva el cronometraje.
+- En TikTok LIVE Studio usa el enlace HTTPS de **Transmisión → TikTok LIVE Studio**. Si OBS se ejecuta en otro equipo, abre la modalidad de red local y sustituye 127.0.0.1 por la dirección del PC que lleva el cronometraje.
 - **Anclar** mantiene arriba la ventana del navegador que contiene el panel. Pulsa **Desanclar** para devolverla a su orden normal.
+
+### Enlace HTTPS para TikTok LIVE Studio
+
+Instala [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) y vuelve a abrir Gengaez Timers. En Windows también puedes instalarlo con `winget install --id Cloudflare.cloudflared --exact`. En **Transmisión → TikTok LIVE Studio**, pulsa **Activar enlace HTTPS**, elige un participante y pega **Copiar enlace HTTPS** en la fuente **Añadir enlace**. El dominio temporal cambia al volver a activar el túnel. Quien tenga ese enlace puede ver los nombres y cronómetros mientras el túnel está activo. Pulsa **Cerrar enlace** para terminar el acceso.
+
+El programa consulta las versiones de GitHub al abrirse y periódicamente. Si encuentra una nueva, la descarga, verifica e instala por sí solo cuando los cronómetros están en **Listo** y el enlace HTTPS está cerrado.
 
 ## Diseñar el anuncio de llegada
 
@@ -65,6 +71,6 @@ powershell -ExecutionPolicy Bypass -File ./source-code/build-installer.ps1
 
 Crea el repositorio de GitHub, sube el código y publica etiquetas como **v0.1.0** y **v0.1.1**. El flujo de Actions empaqueta Windows x64 con el runtime incluido, escribe el repositorio de origen en **github-repo.txt** y publica el instalador y el ZIP en cada GitHub Release. Las versiones anteriores se descargan desde **Releases**. Para abrir una copia antigua sin redirigir a la instalación activa, ejecútala con **--ignore-installed**.
 
-Al abrir el panel desde el PC, se consulta si hay una versión mayor. Cuando aparece **Actualizar**, reinicia la carrera y confirma. La aplicación descarga y verifica el SHA-256 publicado por GitHub, instala en una carpeta nueva y vuelve a abrir el panel. Para probar este flujo completo se necesitan dos Releases en el repositorio real.
+La actualización descarga el ZIP de la versión publicada, verifica el SHA-256 de GitHub, instala en una carpeta nueva y vuelve a abrir el panel.
 
 [Historial de cambios](CHANGELOG.md)

@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Net.Http.Json;
 using System.Reflection;
@@ -54,18 +54,18 @@ sealed class Updates(string data)
         File.Move(temp, Marker, true);
     }
 
-    public async Task<Release?> Check()
+    public async Task<Release?> Check(CancellationToken stopping)
     {
         var repoFile = Path.Combine(AppContext.BaseDirectory, "github-repo.txt");
         if (!File.Exists(repoFile)) return null;
-        var repo = (await File.ReadAllTextAsync(repoFile)).Trim();
+        var repo = (await File.ReadAllTextAsync(repoFile, stopping)).Trim();
         if (!Regex.IsMatch(repo, @"\A[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\z")) return null;
         using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{repo}/releases/latest");
         request.Headers.UserAgent.ParseAdd("GengaezTimers");
-        using var response = await Client.SendAsync(request);
+        using var response = await Client.SendAsync(request, stopping);
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
         response.EnsureSuccessStatusCode();
-        var release = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var release = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: stopping);
         var tag = release.GetProperty("tag_name").GetString() ?? "";
         if (!Regex.IsMatch(tag, @"\Av\d+\.\d+\.\d+\z") ||
             !Version.TryParse(tag[1..] + ".0", out var version) || version <= Current) return null;
@@ -82,21 +82,21 @@ sealed class Updates(string data)
         return null;
     }
 
-    public async Task Install(string[] args, Release release)
+    public async Task<bool> Install(string[] args, Release release, Func<Action, bool> tryLaunch, CancellationToken stopping)
     {
-        if (!await install.WaitAsync(0)) throw new InvalidOperationException("Ya hay una actualización en curso.");
+        if (!await install.WaitAsync(0, stopping)) throw new InvalidOperationException("Ya hay una actualización en curso.");
         Directory.CreateDirectory(Versions);
         var staging = Path.Combine(Versions, Guid.NewGuid().ToString("N"));
         var archive = staging + ".zip";
         try
         {
-            using var download = await Client.GetAsync(release.Url, HttpCompletionOption.ResponseHeadersRead);
+            using var download = await Client.GetAsync(release.Url, HttpCompletionOption.ResponseHeadersRead, stopping);
             download.EnsureSuccessStatusCode();
-            await using (var output = File.Create(archive)) await download.Content.CopyToAsync(output);
+            await using (var output = File.Create(archive)) await download.Content.CopyToAsync(output, stopping);
             await using (var input = File.OpenRead(archive))
             {
                 var expected = Convert.FromHexString(release.Hash);
-                var actual = await SHA256.HashDataAsync(input);
+                var actual = await SHA256.HashDataAsync(input, stopping);
                 if (!CryptographicOperations.FixedTimeEquals(expected, actual))
                     throw new InvalidDataException("La descarga no coincide con el SHA-256 de GitHub.");
             }
@@ -113,7 +113,11 @@ sealed class Updates(string data)
                 File.Copy(previousSplash, Path.Combine(assets.FullName, "splash.png"), true);
             }
             var launchArgs = args.Contains("--lan") ? new[] { "--lan" } : [];
-            Launch(Path.Combine(folder, "GengaezTimers.exe"), [..launchArgs, "--after-update", Environment.ProcessId.ToString()]);
+            var forwarded = launchArgs.Concat(args.Where(arg => arg is "--no-browser" or "--no-auto-update"));
+            bool started = tryLaunch(() =>
+                Launch(Path.Combine(folder, "GengaezTimers.exe"), [..forwarded, "--after-update", Environment.ProcessId.ToString()]));
+            if (!started) Directory.Delete(folder, true);
+            return started;
         }
         finally
         {

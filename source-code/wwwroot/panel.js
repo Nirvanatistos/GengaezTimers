@@ -325,6 +325,7 @@ $('broadcast').onclick = () => {
     <label id="place-label" hidden>Puesto<input id="place" type="number" min="1" value="1"></label>
     <label>Archivo de audio (máx. 20 MB)<input id="sound-file" type="file" accept="audio/*"></label>
     <div class="actions"><button id="upload" type="button">Guardar sonido</button><button id="clear-sound" type="button">Quitar sonido</button></div><p id="sound-status" role="status"></p></fieldset>`);
+  if (pairing.token) addLiveStudioControls();
   $('edit-podium').onclick = editPodium;
   $('podium').onclick = () => copy(overlayUrl('/podio'));
   for (const [i, link] of (pairing.addresses || []).entries()) $('links').append(button('Copiar control móvil · red ' + (i + 1), () => copy(link)));
@@ -348,6 +349,44 @@ $('broadcast').onclick = () => {
     catch (error) { $('sound-status').textContent = error.message; }
   };
 };
+function addLiveStudioControls() {
+  const group = document.createElement('fieldset');
+  group.innerHTML = '<legend>TikTok LIVE Studio</legend><p>El enlace HTTPS temporal comparte la fuente de transmisión mientras mantengas el túnel activo.</p><label>Fuente<select></select></label><div class="actions"></div><p role="status"></p><input aria-label="Enlace HTTPS de LIVE Studio" readonly hidden>';
+  $('fields').append(group);
+  const select = group.querySelector('select');
+  for (const timer of state?.timers ?? []) select.add(new Option(timer.name, '/t/' + timer.id));
+  const status = group.querySelector('[role=status]');
+  let address;
+  const link = group.querySelector('input');
+  const render = () => {
+    enable.disabled = Boolean(address);
+    stop.disabled = !address;
+    copyLink.disabled = !address || !select.value;
+    link.hidden = !address || !select.value;
+    link.value = address ? address + select.value : '';
+  };
+  select.onchange = render;
+  async function change(method) {
+    enable.disabled = stop.disabled = true;
+    status.textContent = method === 'POST' ? 'Creando enlace HTTPS…' : '';
+    try {
+      const response = await fetch('/api/live-studio', {method, cache:'no-store', headers:{'X-Race-Key':key}});
+      if (!response.ok) throw new Error(response.status === 503 ? await response.text() : 'No se pudo cambiar el estado del enlace.');
+      address = method === 'DELETE' ? null : (await response.json()).address;
+      status.textContent = '';
+    } catch (error) { status.textContent = error.message; }
+    finally { render(); }
+  }
+  const enable = button('Activar enlace HTTPS', () => change('POST'));
+  const stop = button('Cerrar enlace', () => change('DELETE'));
+  const copyLink = button('Copiar enlace HTTPS', async () => {
+    try { await navigator.clipboard.writeText(link.value); status.textContent = 'Enlace copiado.'; }
+    catch { link.focus(); link.select(); }
+  });
+  group.querySelector('.actions').append(enable, copyLink, stop);
+  render();
+  api('live-studio').then(result => { address = result.address; render(); }).catch(() => {});
+}
 const resultFormat = {hours:true, minutes:true, seconds:true, decimals:3};
 function eventTabs(mode) {
   const links = document.createElement('div');
@@ -605,27 +644,6 @@ refresh();
 setInterval(refresh, 300);
 requestAnimationFrame(draw);
 
-if (pairing.token) {
-  api('update').then(({tag}) => {
-    if (!tag) return;
-    const update = button('Actualizar', () => ask('Instalar actualización',
-      '¿Instalar ' + tag + ' y volver a abrir Gengaez Timers?', async () => {
-      update.disabled = true;
-      try {
-        const response = await fetch('/api/update', {method:'POST', headers:{'X-Race-Key':key}});
-        if (!response.ok) throw new Error(response.status === 409
-          ? 'Reinicia la carrera antes de actualizar.' : 'La actualización no se pudo instalar.');
-        $('modal').close();
-        notice('Actualización preparada. Se abrirá la nueva versión.');
-      } catch (error) {
-        notice(error.message);
-        update.disabled = false;
-      }
-    }));
-    update.title = 'Actualizar a ' + tag;
-    document.querySelector('nav').prepend(update);
-  }).catch(() => {});
-}
 if (pairing.token) {
   const pin = button('Anclar', async () => {
     try {

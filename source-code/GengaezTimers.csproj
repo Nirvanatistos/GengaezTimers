@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>GengaezTimers</AssemblyName>
-    <Version>0.3.1</Version>
+    <Version>0.3.2</Version>
     <ApplicationIcon>wwwroot/assets/gengaez-timers.ico</ApplicationIcon>
   </PropertyGroup>
 <ItemGroup><None Update="github-repo.txt;Abrir en red local.cmd" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /><Content Update="wwwroot/**/*" CopyToOutputDirectory="PreserveNewest" /></ItemGroup></Project>

@@ -26,9 +26,13 @@ long sequence = 0;
 var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
 var port = int.TryParse(Environment.GetEnvironmentVariable("GENGAEZ_TIMERS_PORT"), out int requestedPort)
     && requestedPort is > 0 and <= 65535 ? requestedPort : 8765;
+int overlayPort = 0;
+using var liveStudio = new LiveStudioTunnel();
+bool publishingOverlay = false;
+bool restartPending = false;
 var local = $"http://127.0.0.1:{port}";
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory });
-builder.WebHost.UseUrls((args.Contains("--lan") ? "http://0.0.0.0:" : "http://127.0.0.1:") + port);
+builder.WebHost.UseUrls((args.Contains("--lan") ? "http://0.0.0.0:" : "http://127.0.0.1:") + port, "http://127.0.0.1:0");
 var app = builder.Build();
 var hotkeys = new Hotkeys((id, action) => Apply(id, action));
 
@@ -52,6 +56,7 @@ bool Apply(int id, string action)
 {
     lock (gate)
     {
+        if (restartPending) return false;
         if (id == 0 && action is ("undo" or "dnf" or "dns")) return false;
         var changed = ApplyToTimers(id, action);
         if (changed) Save();
@@ -155,6 +160,18 @@ void ResetResults()
 bool Authorized(HttpRequest request) => request.Headers["X-Race-Key"] == token;
 app.Use(async (context, next) =>
 {
+    if (context.Connection.LocalPort != port)
+    {
+        if (!(HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
+            || !LiveStudioTunnel.CanRead(context.Request.Path))
+        {
+            context.Response.StatusCode = 404;
+            return;
+        }
+        context.Response.Headers.CacheControl = "no-store";
+        await next(context);
+        return;
+    }
     var host = context.Request.Host.Host;
     if (host != "localhost" && !IPAddress.TryParse(host, out _))
     {
@@ -201,35 +218,66 @@ app.MapPost("/api/pin", (HttpContext ctx) =>
     if (!Authorized(ctx.Request) || !IPAddress.IsLoopback(ctx.Connection.RemoteIpAddress!)) return Results.Unauthorized();
     return PanelPin.Toggle() is bool pinned ? Results.Json(new { pinned }) : Results.Conflict();
 });
-app.MapGet("/api/update", async (HttpContext ctx) =>
+bool LocalControl(HttpContext context) =>
+    Authorized(context.Request) && IPAddress.IsLoopback(context.Connection.RemoteIpAddress!);
+
+app.MapGet("/api/live-studio", (HttpContext context) =>
+    LocalControl(context) ? Results.Json(new { address = liveStudio.Address }) : Results.Unauthorized());
+app.MapPost("/api/live-studio", async (HttpContext context) =>
 {
-    if (!Authorized(ctx.Request) || !IPAddress.IsLoopback(ctx.Connection.RemoteIpAddress!)) return Results.Unauthorized();
-    try { return Results.Json(new { tag = (await updates.Check())?.Tag }); }
-    catch (HttpRequestException) { return Results.StatusCode(502); }
-});
-app.MapPost("/api/update", async (HttpContext ctx) =>
-{
-    if (!Authorized(ctx.Request) || !IPAddress.IsLoopback(ctx.Connection.RemoteIpAddress!)) return Results.Unauthorized();
-    try
+    if (!LocalControl(context)) return Results.Unauthorized();
+    lock (gate)
     {
-        var release = await updates.Check();
-        if (release is null) return Results.NotFound();
-        lock (gate)
-            if (race.Timers.Any(t => t.State != "ready")) return Results.Conflict();
-        await updates.Install(args, release);
-        ctx.Response.OnCompleted(() =>
+        if (restartPending || publishingOverlay) return Results.Conflict();
+        publishingOverlay = true;
+    }
+    try { return Results.Json(new { address = await liveStudio.Start(overlayPort, context.RequestAborted) }); }
+    catch (InvalidOperationException error) { return Results.Text(error.Message, statusCode: 503); }
+    finally { lock (gate) publishingOverlay = false; }
+});
+app.MapDelete("/api/live-studio", async (HttpContext context) =>
+{
+    if (!LocalControl(context)) return Results.Unauthorized();
+    await liveStudio.Stop();
+    return Results.Ok();
+});
+
+bool CanUpdate() => !app.Lifetime.ApplicationStopping.IsCancellationRequested && !restartPending && !publishingOverlay && liveStudio.Address is null
+    && race.Timers.All(timer => timer.State == "ready");
+
+async Task ApplyUpdates(CancellationToken stopping)
+{
+    while (!stopping.IsCancellationRequested)
+    {
+        try
         {
-            app.Lifetime.StopApplication();
-            return Task.CompletedTask;
-        });
-        return Results.Ok();
+            bool available;
+            lock (gate) available = CanUpdate();
+            if (available && await updates.Check(stopping) is { } release)
+            {
+                var launched = await updates.Install(args, release, launch =>
+                {
+                    lock (gate)
+                    {
+                        if (!CanUpdate()) return false;
+                        launch();
+                        restartPending = true;
+                        return true;
+                    }
+                }, stopping);
+                if (launched)
+                {
+                    app.Lifetime.StopApplication();
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (stopping.IsCancellationRequested) { return; }
+        catch (Exception error) { Console.Error.WriteLine($"Actualización: {error.Message}"); }
+        try { await Task.Delay(TimeSpan.FromMinutes(5), stopping); }
+        catch (OperationCanceledException) when (stopping.IsCancellationRequested) { return; }
     }
-    catch (Exception error)
-    {
-        Console.Error.WriteLine(error.Message);
-        return Results.StatusCode(502);
-    }
-});
+}
 app.MapGet("/", () => Results.Redirect("/panel.html"));
 app.MapGet("/t/{id:int}", () => Results.File(Path.Combine(app.Environment.WebRootPath, "overlay.html"), "text/html; charset=utf-8"));
 app.MapGet("/podio", () => Results.File(Path.Combine(app.Environment.WebRootPath, "overlay.html"), "text/html; charset=utf-8"));
@@ -456,11 +504,15 @@ void UpdateHotkeys() => hotkeys.Replace(race.Keys.Select(k => (0, k.Key, k.Value
 try
 {
     app.Start();
+    overlayPort = app.Urls.Select(url => new Uri(url.Replace("0.0.0.0", "127.0.0.1")))
+        .Single(url => url.Port != port).Port;
     if (activate is not null) updates.Activate(activate);
     UpdateHotkeys();
     Console.WriteLine($"Gengaez Timers: {local} | Ctrl+C para cerrar");
     if (!args.Contains("--no-browser"))
         Process.Start(new ProcessStartInfo($"{local}/panel.html?v={typeof(Race).Assembly.GetName().Version}") { UseShellExecute = true });
+    if (!args.Contains("--no-auto-update"))
+        _ = ApplyUpdates(app.Lifetime.ApplicationStopping);
     app.WaitForShutdown();
 }
 finally { hotkeys.Dispose(); }
