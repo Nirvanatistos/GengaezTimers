@@ -1,5 +1,5 @@
 ﻿#ifndef AppVersion
-  #define AppVersion "0.3.5"
+  #define AppVersion "0.3.6"
 #endif
 
 [Setup]
@@ -20,7 +20,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
-CloseApplicationsFilter=GengaezTimers.exe
+CloseApplicationsFilter=GengaezTimers.exe,cloudflared.exe
 RestartApplications=no
 DisableProgramGroupPage=yes
 

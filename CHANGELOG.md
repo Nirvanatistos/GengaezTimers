@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.3.6
+
+- El instalador y el desinstalador cierran el componente HTTPS de Gengaez Timers para liberar cloudflared.exe durante el reemplazo.
+
 ## 0.3.5
 
 - Ayuda incluye capturas numeradas que muestran dónde hacer clic para preparar, controlar y transmitir una carrera.
